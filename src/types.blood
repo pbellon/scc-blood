@@ -2,6 +2,9 @@
 /// Matches `ref/scc/processor/{structs,processor,cocomo,locomo}.go` and `ref/scc/config.go`.
 namespace scc_blood
 
+/// Version of the `scc-blood` implementation (kept in sync with `package.blood`).
+pub const SCC_BLOOD_VERSION: str = "0.0.3"
+
 /// Matches `ref/scc/processor/processor.go` Version.
 pub const SCC_VERSION: str = "4.2.0 (beta)"
 

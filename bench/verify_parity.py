@@ -398,7 +398,7 @@ def build_test_matrix() -> list[TestCase]:
             case_id="cli_languages_list",
             args=("--languages",),
             kind="text",
-            description="CLI: --languages exact 382-language listing",
+            description="CLI: --languages exact 382 upstream languages + Blood (blood)",
         ),
         TestCase(
             case_id="cli_single_file_json",
@@ -1068,6 +1068,42 @@ def normalize_sql(text: str) -> tuple[str, list[str]]:
     return "\n".join(canonical_parts) + trailing, errors
 
 
+def read_package_version() -> str:
+    pkg_text = (REPO_ROOT / "package.blood").read_text(encoding="utf-8")
+    m = re.search(r'^\s*version\s*:\s*"([^"]+)"', pkg_text, re.MULTILINE)
+    if not m:
+        raise ValueError("could not parse version from package.blood")
+    return m.group(1)
+
+
+def compare_cli_version(expected_text: str, actual: str) -> list[str]:
+    prefix = "scc version "
+    if not expected_text.startswith(prefix):
+        return [f"unexpected cli_version baseline format: {expected_text!r}"]
+    upstream = expected_text[len(prefix) :].strip()
+    pkg_ver = read_package_version()
+    want = f"scc-blood {pkg_ver} (scc {upstream} parity)\n"
+    return compare_text(want, actual)
+
+
+def compare_cli_languages_list(expected_text: str, actual: str) -> list[str]:
+    needle = "Blood (blood)"
+    lines = actual.splitlines()
+    matches = [i for i, line in enumerate(lines) if line == needle]
+    if len(matches) != 1:
+        return [f"expected '{needle}' exactly once in --languages output, found {len(matches)}"]
+    idx = matches[0]
+    if idx == 0 or idx + 1 >= len(lines):
+        return [f"'{needle}' found at unexpected boundary index {idx}"]
+    prev_line = lines[idx - 1]
+    next_line = lines[idx + 1]
+    if prev_line.lower() > needle.lower() or next_line.lower() < needle.lower():
+        return [f"'{needle}' out of sorted order between {prev_line!r} and {next_line!r}"]
+    trailing = "\n" if actual.endswith("\n") else ""
+    stripped = "\n".join(line for i, line in enumerate(lines) if i != idx) + trailing
+    return compare_text(expected_text, stripped)
+
+
 def compare_text(expected: str, actual: str, *, max_lines: int = 40) -> list[str]:
     if expected == actual:
         return []
@@ -1296,6 +1332,12 @@ def do_verify(binary: Path, selected_cases: list[str] | None, max_diffs: int) ->
             diffs.extend(errs)
             if not errs:
                 diffs.extend(compare_text(expected_text, actual_text))
+        elif tc.case_id == "cli_version":
+            expected_text = bpath.read_text(encoding="utf-8")
+            diffs.extend(compare_cli_version(expected_text, stdout))
+        elif tc.case_id == "cli_languages_list":
+            expected_text = bpath.read_text(encoding="utf-8")
+            diffs.extend(compare_cli_languages_list(expected_text, stdout))
         else:
             expected_text = bpath.read_text(encoding="utf-8")
             diffs.extend(compare_text(expected_text, stdout))

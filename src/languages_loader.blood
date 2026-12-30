@@ -534,7 +534,7 @@ priv fn normalise_custom_lang(mut lang: LanguageDef) {
 // LanguageRegistry Construction & Operations
 // ============================================================================
 
-/// Creates a fresh registry initialized from the 382 compiled-in built-in languages.
+/// Creates a fresh registry initialized from the compiled-in built-in languages.
 pub fn LanguageRegistry.new(no_complexity: bool) -> LanguageRegistry {
     let reg = LanguageRegistry {
         overrides: Map.new(),

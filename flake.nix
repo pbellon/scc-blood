@@ -45,7 +45,7 @@
           blood = blood-nix.legacyPackages.${system}.blood_0_0_25;
           scc-blood = pkgs.stdenvNoCC.mkDerivation {
             pname = "scc-blood";
-            version = "0.1.0";
+            version = "0.0.3";
 
             src = pkgs.lib.fileset.toSource {
               root = ./.;

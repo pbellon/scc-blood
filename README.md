@@ -1,6 +1,6 @@
 # scc-blood
 
-An experimental port of the core counting engine and CLI of [`boyter/scc`](https://github.com/boyter/scc) to pure **Blood `0.0.25`** (`zero unsafe`, zero external Blood dependencies).
+An experimental port of the core counting engine and CLI of [`boyter/scc`](https://github.com/boyter/scc) to pure **Blood `0.0.25`** (`zero unsafe`, zero external Blood dependencies). Current release: **`v0.0.3`** (see [CHANGELOG.md](CHANGELOG.md)).
 
 > **Note — Experiment, Not a Replacement**
 >
@@ -21,7 +21,7 @@ The goal of this experiment is to measure the real-world impact—wall-clock tim
 
 ### Included
 
-- **Language database**: All 382 `ref/scc/languages.json` definitions packed into `.rodata` via `scripts/gen_languages.py` (`src/languages_data.blood`), plus runtime `--languages-file` JSON loading and overrides.
+- **Language database**: **383** built-in languages — all 382 upstream `ref/scc/languages.json` definitions plus native **Blood** (`.blood`, `#!/usr/bin/env blood`) via `languages_extra.json` — packed into `.rodata` by `scripts/gen_languages.py` (`src/languages_data.blood`), plus runtime `--languages-file` JSON loading and overrides.
 - **Detection & disambiguation**: Filename, compound-extension, and shebang (`#!` / `env`) detection; all 12 heuristic regex/literal disambiguators (e.g. `.h`, `.m`, `.v`); `--count-as`, `--count-as-pattern`, `--remap-unknown`, and `--remap-all`.
 - **Counting engine**: Exact 9-state generic FSM + compact 28-byte `Trie` + **19 AVX2 SIMD specialized fast scanners** (`src/counter_fast.blood`, `src/counter_fast_ext.blood`), COBOL/RPG/IBM i column rules, UTF-8/UTF-16 BOM decoding, binary/minified/generated detection.
 - **Parallel walker & ignores**: Fused work-stealing parallel walk+count (`PoolTasks`, controllable via `-j`/`--jobs`), `.gitignore`/`.ignore`/`.sccignore`/`.gitmodules`/`.git/info/exclude`, `--exclude-dir`, `--include-ext`, `--exclude-ext`, `--not-match`, symlinks.
@@ -35,9 +35,9 @@ The goal of this experiment is to measure the real-world impact—wall-clock tim
 
 ### Verified Parity
 
-- **68/68** pinned Go-oracle differential baselines (`bench/verify_parity.py`) passing in both parallel (`PoolTasks`) and single-threaded (`--jobs 1`) modes for both `native` and `generic` release builds.
+- **68/68** pinned Go-oracle differential baselines (`bench/verify_parity.py`) passing in both parallel (`PoolTasks`) and single-threaded (`--jobs 1`) modes for both `native` and `generic` release builds. All **382 upstream languages** remain 100% byte-for-byte faithful to `ref/scc` @ `339835b9`, with only two intentional `scc-blood` additions: `--version` reports `scc-blood 0.0.3 (scc 4.2.0 (beta) parity)` and `--languages` includes `Blood (blood)`.
 - **0-diff** exact JSON and tabular parity against `scc-go` on a deterministic 6,000-file synthetic multi-language corpus (`large_6k`, 74.07 MiB, 2,752,107 lines, 13 `scc` languages) across `default`, `--no-complexity --no-cocomo`, `--uloc --dryness`, and `--no-duplicates`.
-- **32/32** `blood test` suites passing (including in-process 68/68 Go-oracle conformance in `src/conformance_tests.blood`, `std.sys.MemFs` walker tests, and 256 `std.Tape` property-test cases asserting 19-language fast-vs-generic equivalence), with **0 `unsafe`** occurrences, **0 `blood lint` findings**, and **0 `scc_blood` `LoopTrap`s**.
+- Full `blood test` suite passing (including in-process 68/68 Go-oracle conformance in `src/conformance_tests.blood`, native Blood counting & version-sync unit tests, `std.sys.MemFs` walker tests, and 256 `std.Tape` property-test cases asserting 19-language fast-vs-generic equivalence), with **0 `unsafe`** occurrences, **0 `blood lint` findings**, and **0 `scc_blood` `LoopTrap`s**.
 
 ## Measured Results Summary
 
@@ -82,7 +82,11 @@ Key optimization takeaways from Step 3 → Step 4:
 ### Try directly via Nix (no install)
 
 ```sh
+# Latest main
 nix run github:pbellon/scc-blood -- .
+
+# Pinned v0.0.3 release tag
+nix run github:pbellon/scc-blood/v0.0.3 -- .
 ```
 
 ### Install into your user profile via Nix
@@ -90,18 +94,20 @@ nix run github:pbellon/scc-blood -- .
 Installs both `scc-blood` and the shorter `bscc` alias (built offline for portable `x86-64-v3` with AVX2 on `x86_64-linux`, or native `aarch64-linux`):
 
 ```sh
+nix profile install github:pbellon/scc-blood/v0.0.3
+# Or track main:
 nix profile install github:pbellon/scc-blood
 ```
 
 ### NixOS / Home Manager flake input
 
-Add `scc-blood` to your `flake.nix` inputs:
+Add `scc-blood` to your `flake.nix` inputs (pinning `v0.0.3` or tracking `main`):
 
 ```nix
 inputs = {
   nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   scc-blood = {
-    url = "github:pbellon/scc-blood";
+    url = "github:pbellon/scc-blood/v0.0.3";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 };
@@ -115,9 +121,19 @@ home.packages = [
 ];
 ```
 
-### From source
+### From source (without Nix)
 
-See [Reproducing Locally](#reproducing-locally) to clone with submodules, enter `nix develop`, and compile with `blood build --release --opt 3 --lto full -o scc-blood`.
+Nix is **not** required to build or use `scc-blood` — only the Blood toolchain (`0.0.25`, available on Linux x86-64/arm64, macOS Apple Silicon, and experimental Windows) is needed. Follow the [official Blood installation instructions](https://github.com/anomalyco/blood#get-started), then build directly without cloning submodules (`src/languages_data.blood` is checked in):
+
+```sh
+git clone --branch v0.0.3 --depth 1 https://github.com/pbellon/scc-blood.git
+cd scc-blood
+blood build --release --opt 3 --lto full -o scc-blood
+install -Dm755 scc-blood ~/.local/bin/scc-blood
+ln -sf scc-blood ~/.local/bin/bscc
+```
+
+To run the full upstream Go parity suite and comparative benchmarks (`--recurse-submodules` + `nix develop`), see [Reproducing Locally](#reproducing-locally).
 
 ## How to Use
 
@@ -147,9 +163,9 @@ bscc --format json
 bscc --format csv
 bscc --format html -o report.html
 
-# Filtering, custom extension mapping, and full language list
-bscc --exclude-dir vendor,dist --include-ext rs,go
-bscc --count-as blood:Rust
+# Filtering, custom extension mapping, and full language list (383 languages, incl. Blood)
+bscc --exclude-dir vendor,dist --include-ext rs,go,blood
+bscc --count-as jsp:html
 bscc --languages
 
 # Control worker concurrency (default: all hardware threads)
@@ -190,7 +206,7 @@ blood lint
 blood test
 blood test --release --skip-tag prop
 
-# Verify generated language table matches ref/scc/languages.json
+# Verify generated language table matches ref/scc/languages.json + languages_extra.json
 python3 scripts/gen_languages.py --check
 
 # Run the 68-case differential parity verifier against pinned Go baselines
@@ -209,14 +225,16 @@ python3 bench/run_benchmarks.py
 
 ```text
 scc-blood/
+├── CHANGELOG.md               # Release history (Keep a Changelog)
 ├── flake.nix                  # Reproducible package (`scc-blood` + `bscc`), app, and devShell
+├── languages_extra.json       # Additional built-in language overlay (Blood `.blood`)
 ├── package.blood              # Blood 0.0.25 package manifest (std-store only, zero external deps)
 ├── src/
 │   ├── main.blood             # CLI entrypoint wiring Env / Fs / Stdio / Clock / PoolTasks
 │   ├── lib.blood              # Pipeline orchestration, fused parallel walk+count, sharded dedup
 │   ├── cli.blood              # Flag parser, @flags.txt, .sccconfig isolation, Levenshtein suggestions
-│   ├── types.blood            # Core structs, enums, defaults
-│   ├── languages_data.blood   # Generated packed .rodata table for all 382 languages
+│   ├── types.blood            # Core structs, enums, defaults, version constants
+│   ├── languages_data.blood   # Generated packed .rodata table for all 383 languages (382 upstream + Blood)
 │   ├── languages_loader.blood # Registry + runtime --languages-file JSON loader & claim resolver
 │   ├── trie.blood             # Compact 28-byte TrieNode & LanguageFeature builder
 │   ├── detector.blood         # Extension / filename / shebang / 12 heuristic disambiguators
@@ -236,7 +254,7 @@ scc-blood/
 │   ├── conformance_tests.blood# In-process 68/68 Go-oracle conformance test suite
 │   └── scc_bench.blood        # 10 native micro-benchmarks (`blood bench`)
 ├── scripts/
-│   └── gen_languages.py       # Deterministic ref/scc/languages.json -> src/languages_data.blood codegen
+│   └── gen_languages.py       # Deterministic ref/scc/languages.json + languages_extra.json -> src/languages_data.blood codegen
 ├── bench/
 │   ├── verify_parity.py       # 68-case differential E2E parity oracle & verifier
 │   ├── gen_edge_corpus.py     # Deterministic 56-file edge-case corpus generator

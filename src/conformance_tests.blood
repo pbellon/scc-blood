@@ -926,6 +926,57 @@ priv fn verify_conformance_case(
         return .None
     }
 
+    if tc.case_id == "cli_version" {
+        if !expected.starts_with("scc version ") {
+            return .Some("[cli_version] unexpected upstream baseline format: $expected")
+        }
+        let exp_raw: [u8] = expected
+        let upstream = std.text.from_utf8_lossy(exp_raw[12..]).trim()
+        if upstream != SCC_VERSION {
+            return .Some("[cli_version] SCC_VERSION ($SCC_VERSION) != baseline upstream ($upstream)")
+        }
+        let want = "scc-blood $SCC_BLOOD_VERSION (scc $upstream parity)\n"
+        if stdout != want {
+            return .Some("[cli_version] expected '$want' got '$stdout'")
+        }
+        return .None
+    }
+
+    if tc.case_id == "cli_languages_list" {
+        let lines = split_lines_keep_nonempty_tail(stdout)
+        let blood_count: u64 = 0
+        let blood_idx: u64 = 0
+        for i in 0..lines.len() {
+            if lines[i] == "Blood (blood)" {
+                blood_count += 1
+                blood_idx = i
+            }
+        }
+        if blood_count != 1 {
+            return .Some("[cli_languages_list] expected Blood (blood) exactly once, found $blood_count")
+        }
+        if blood_idx == 0 || blood_idx + 1 >= lines.len() {
+            return .Some("[cli_languages_list] Blood (blood) at unexpected boundary index $blood_idx")
+        }
+        let prev_low = ascii_lower_str(lines[blood_idx - 1])
+        let next_low = ascii_lower_str(lines[blood_idx + 1])
+        if prev_low > "blood (blood)" || next_low < "blood (blood)" {
+            return .Some("[cli_languages_list] Blood (blood) out of sorted order between '${lines[blood_idx - 1]}' and '${lines[blood_idx + 1]}'")
+        }
+        let filtered = std.bytes.Bytes.with_capacity(stdout.len())
+        for i in 0..lines.len() {
+            if i != blood_idx {
+                filtered.push_str(lines[i])
+                filtered.push_byte('\n')
+            }
+        }
+        let stripped = std.text.from_utf8_lossy(filtered.view_of())
+        if stripped != expected {
+            return .Some("[cli_languages_list] list without Blood (blood) diverges from 382-line upstream baseline")
+        }
+        return .None
+    }
+
     if stdout != expected {
         return .Some("[${tc.case_id}] text output mismatch (exp_len=${expected.len()} act_len=${stdout.len()})")
     }
