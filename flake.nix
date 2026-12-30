@@ -1,5 +1,5 @@
 {
-  description = "Reproducible Blood, Go, and benchmark devShell for scc-blood";
+  description = "Reproducible Blood 0.0.25 package and devShell for scc-blood";
 
   # Usage:
   #   nix develop
@@ -38,6 +38,63 @@
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f system);
     in
     {
+      packages = forAllSystems (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          blood = blood-nix.legacyPackages.${system}.blood_0_0_25;
+          scc-blood = pkgs.stdenvNoCC.mkDerivation {
+            pname = "scc-blood";
+            version = "0.1.0";
+
+            src = pkgs.lib.fileset.toSource {
+              root = ./.;
+              fileset = pkgs.lib.fileset.unions [
+                ./package.blood
+                ./src
+              ];
+            };
+
+            nativeBuildInputs = [ blood ];
+            dontConfigure = true;
+
+            buildPhase = ''
+              runHook preBuild
+              export HOME="$TMPDIR"
+              export XDG_CACHE_HOME="$TMPDIR/.cache"
+              blood --db "$TMPDIR/blood-db" build --release --opt 3 --lto full -o scc-blood
+              runHook postBuild
+            '';
+
+            installPhase = ''
+              runHook preInstall
+              install -Dm755 scc-blood "$out/bin/scc-blood"
+              ln -s scc-blood "$out/bin/bscc"
+              runHook postInstall
+            '';
+
+            meta = {
+              description = "Experimental pure Blood 0.0.25 port of boyter/scc core counting engine and CLI";
+              homepage = "https://github.com/pbellon/scc-blood";
+              mainProgram = "scc-blood";
+              platforms = systems;
+            };
+          };
+        in
+        {
+          inherit scc-blood;
+          default = scc-blood;
+        }
+      );
+
+      apps = forAllSystems (system: {
+        default = {
+          type = "app";
+          program = "${self.packages.${system}.default}/bin/scc-blood";
+          meta = self.packages.${system}.default.meta;
+        };
+      });
+
       devShells = forAllSystems (
         system:
         let
