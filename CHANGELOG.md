@@ -3,7 +3,15 @@
 All notable changes to `scc-blood` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-This project is an experimental port of [`boyter/scc`](https://github.com/boyter/scc) to Blood `0.0.25` and uses `0.0.x` pre-release versions while Blood itself is pre-alpha.
+This project is an experimental port of [`boyter/scc`](https://github.com/boyter/scc) to Blood and uses `0.0.x` pre-release versions while Blood itself is pre-alpha.
+
+## [0.0.4] - 2026-12-30
+
+### Changed
+
+- Upgraded Blood toolchain from `0.0.25` to **`0.0.28`** via `grisetio/blood-nix` (`v0.9.0`; zero Blood source changes required — `blood check`, `blood lint`, `34/34` `blood test`, and `68/68` parity pass cleanly).
+- Switched `flake.nix` from hardcoded `blood-nix.legacyPackages.${system}.blood_0_0_25` to `blood-nix.packages.${system}.blood` so downstream flakes using `inputs.blood-nix.follows` stay compatible across `blood-nix` upgrades while `scc-blood`'s own `flake.lock` pins Blood `0.0.28`.
+- Updated `scc-blood` version to `0.0.4` across `package.blood`, `flake.nix`, and CLI `--version` (`scc-blood 0.0.4 (scc 4.2.0 (beta) parity)`), with dynamic version checks in `src/conformance_tests.blood` and `bench/verify_parity.py`.
 
 ## [0.0.3] - 2026-12-30
 
@@ -38,4 +46,5 @@ This project is an experimental port of [`boyter/scc`](https://github.com/boyter
 - Initial complete pure Blood `0.0.25` port (zero `unsafe`, zero external Blood dependencies) of the `boyter/scc` core engine and CLI with **68/68** differential parity against `ref/scc` @ `339835b9` (`scc` v4.2.0-beta).
 - Deterministic edge-case corpus (`bench/corpus_edge/`), 68-case differential parity harness (`bench/verify_parity.py` + `src/conformance_tests.blood`), and comparative Go vs Blood vs Rust `tokei` benchmark suite (`bench/run_benchmarks.py`).
 
+[0.0.4]: https://github.com/pbellon/scc-blood/releases/tag/v0.0.4
 [0.0.3]: https://github.com/pbellon/scc-blood/releases/tag/v0.0.3

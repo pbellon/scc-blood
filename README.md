@@ -1,10 +1,10 @@
 # scc-blood
 
-An experimental port of the core counting engine and CLI of [`boyter/scc`](https://github.com/boyter/scc) to pure **Blood `0.0.25`** (`zero unsafe`, zero external Blood dependencies). Current release: **`v0.0.3`** (see [CHANGELOG.md](CHANGELOG.md)).
+An experimental port of the core counting engine and CLI of [`boyter/scc`](https://github.com/boyter/scc) to pure **Blood `0.0.28`** (`zero unsafe`, zero external Blood dependencies). Current release: **`v0.0.4`** (see [CHANGELOG.md](CHANGELOG.md)).
 
 > **Note — Experiment, Not a Replacement**
 >
-> This repository is an engineering experiment, **not** an attempt to replace `boyter/scc`. Blood `0.0.25` is pre-alpha with no API or language stability guarantees prior to 1.0, and several `scc` v4 features (`history` / `go-git`, the `mcp` server, and `--report` standalone HTML infographics) are intentionally out of scope. If you want a production line counter, use [`boyter/scc`](https://github.com/boyter/scc) directly.
+> This repository is an engineering experiment, **not** an attempt to replace `boyter/scc`. Blood `0.0.28` is pre-alpha with no API or language stability guarantees prior to 1.0, and several `scc` v4 features (`history` / `go-git`, the `mcp` server, and `--report` standalone HTML infographics) are intentionally out of scope. If you want a production line counter, use [`boyter/scc`](https://github.com/boyter/scc) directly.
 
 ## Why `scc` & Project Goal
 
@@ -35,7 +35,7 @@ The goal of this experiment is to measure the real-world impact—wall-clock tim
 
 ### Verified Parity
 
-- **68/68** pinned Go-oracle differential baselines (`bench/verify_parity.py`) passing in both parallel (`PoolTasks`) and single-threaded (`--jobs 1`) modes for both `native` and `generic` release builds. All **382 upstream languages** remain 100% byte-for-byte faithful to `ref/scc` @ `339835b9`, with only two intentional `scc-blood` additions: `--version` reports `scc-blood 0.0.3 (scc 4.2.0 (beta) parity)` and `--languages` includes `Blood (blood)`.
+- **68/68** pinned Go-oracle differential baselines (`bench/verify_parity.py`) passing in both parallel (`PoolTasks`) and single-threaded (`--jobs 1`) modes for both `native` and `generic` release builds. All **382 upstream languages** remain 100% byte-for-byte faithful to `ref/scc` @ `339835b9`, with only two intentional `scc-blood` additions: `--version` reports `scc-blood 0.0.4 (scc 4.2.0 (beta) parity)` and `--languages` includes `Blood (blood)`.
 - **0-diff** exact JSON and tabular parity against `scc-go` on a deterministic 6,000-file synthetic multi-language corpus (`large_6k`, 74.07 MiB, 2,752,107 lines, 13 `scc` languages) across `default`, `--no-complexity --no-cocomo`, `--uloc --dryness`, and `--no-duplicates`.
 - Full `blood test` suite passing (including in-process 68/68 Go-oracle conformance in `src/conformance_tests.blood`, native Blood counting & version-sync unit tests, `std.sys.MemFs` walker tests, and 256 `std.Tape` property-test cases asserting 19-language fast-vs-generic equivalence), with **0 `unsafe`** occurrences, **0 `blood lint` findings**, and **0 `scc_blood` `LoopTrap`s**.
 
@@ -43,7 +43,7 @@ The goal of this experiment is to measure the real-world impact—wall-clock tim
 
 Full tables, hardware counters, micro-benchmarks, and allocation profiles are in [bench/results.md](bench/results.md) and [bench/results.json](bench/results.json) (Step 3 initial-port baseline preserved in [bench/results_step3.json](bench/results_step3.json)).
 
-**Conditions**: AMD Ryzen 7 Pro 7735U (8 cores / 16 threads, x86_64 AVX2, 30.12 GiB RAM), Linux 6.18.67, warm page cache, sequential `hyperfine -N` (2.0.0 with hardware PMU counters) and GNU `time -v` (median of 3). Comparators: `go1.27.4` (`scc` v4.2.0-beta), `blood 0.0.25` (`--release --opt 3 --lto full`, `BLOOD_CPU=native`), and Rust `tokei 15.0.0`.
+**Conditions**: AMD Ryzen 7 Pro 7735U (8 cores / 16 threads, x86_64 AVX2, 30.12 GiB RAM), Linux 6.18.67, warm page cache, sequential `hyperfine -N` (2.0.0 with hardware PMU counters) and GNU `time -v` (median of 3). Comparators: `go1.27.4` (`scc` v4.2.0-beta), `blood 0.0.25` (`--release --opt 3 --lto full`, `BLOOD_CPU=native`), and Rust `tokei 15.0.0`. Note: the recorded benchmark tables in `bench/results.md` / `bench/results.json` were measured on Blood `0.0.25` (full `hyperfine`/PMU runs have not been re-executed on Blood `0.0.28`).
 
 ### Wall-Clock Performance (`hyperfine -N`)
 
@@ -85,8 +85,8 @@ Key optimization takeaways from Step 3 → Step 4:
 # Latest main
 nix run github:pbellon/scc-blood -- .
 
-# Pinned v0.0.3 release tag
-nix run github:pbellon/scc-blood/v0.0.3 -- .
+# Pinned v0.0.4 release tag
+nix run github:pbellon/scc-blood/v0.0.4 -- .
 ```
 
 ### Install into your user profile via Nix
@@ -94,20 +94,20 @@ nix run github:pbellon/scc-blood/v0.0.3 -- .
 Installs both `scc-blood` and the shorter `bscc` alias (built offline for portable `x86-64-v3` with AVX2 on `x86_64-linux`, or native `aarch64-linux`):
 
 ```sh
-nix profile install github:pbellon/scc-blood/v0.0.3
+nix profile install github:pbellon/scc-blood/v0.0.4
 # Or track main:
 nix profile install github:pbellon/scc-blood
 ```
 
 ### NixOS / Home Manager flake input
 
-Add `scc-blood` to your `flake.nix` inputs (pinning `v0.0.3` or tracking `main`):
+Add `scc-blood` to your `flake.nix` inputs (pinning `v0.0.4` or tracking `main`):
 
 ```nix
 inputs = {
   nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   scc-blood = {
-    url = "github:pbellon/scc-blood/v0.0.3";
+    url = "github:pbellon/scc-blood/v0.0.4";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 };
@@ -123,10 +123,10 @@ home.packages = [
 
 ### From source (without Nix)
 
-Nix is **not** required to build or use `scc-blood` — only the Blood toolchain (`0.0.25`, available on Linux x86-64/arm64, macOS Apple Silicon, and experimental Windows) is needed. Follow the [official Blood installation instructions](https://github.com/anomalyco/blood#get-started), then build directly without cloning submodules (`src/languages_data.blood` is checked in):
+Nix is **not** required to build or use `scc-blood` — only the Blood toolchain (`0.0.28`, available on Linux x86-64/arm64, macOS Apple Silicon, and experimental Windows) is needed. Follow the [official Blood installation instructions](https://github.com/anomalyco/blood#get-started), then build directly without cloning submodules (`src/languages_data.blood` is checked in):
 
 ```sh
-git clone --branch v0.0.3 --depth 1 https://github.com/pbellon/scc-blood.git
+git clone --branch v0.0.4 --depth 1 https://github.com/pbellon/scc-blood.git
 cd scc-blood
 blood build --release --opt 3 --lto full -o scc-blood
 install -Dm755 scc-blood ~/.local/bin/scc-blood
@@ -177,7 +177,7 @@ bscc --jobs 1
 
 ### Prerequisites
 
-Clone with the `ref/scc` submodule and enter the pinned Nix development shell (provides Go 1.27.4, Blood 0.0.25 via `blood-nix`, `tokei 15.0.0`, `hyperfine 2.0.0`, GNU `time 1.10`, and `python3`):
+Clone with the `ref/scc` submodule and enter the pinned Nix development shell (provides Go 1.27.4, Blood 0.0.28 via `blood-nix`, `tokei 15.0.0`, `hyperfine 2.0.0`, GNU `time 1.10`, and `python3`):
 
 ```sh
 git clone --recurse-submodules https://github.com/pbellon/scc-blood.git
@@ -228,7 +228,7 @@ scc-blood/
 ├── CHANGELOG.md               # Release history (Keep a Changelog)
 ├── flake.nix                  # Reproducible package (`scc-blood` + `bscc`), app, and devShell
 ├── languages_extra.json       # Additional built-in language overlay (Blood `.blood`)
-├── package.blood              # Blood 0.0.25 package manifest (std-store only, zero external deps)
+├── package.blood              # Blood 0.0.28 package manifest (std-store only, zero external deps)
 ├── src/
 │   ├── main.blood             # CLI entrypoint wiring Env / Fs / Stdio / Clock / PoolTasks
 │   ├── lib.blood              # Pipeline orchestration, fused parallel walk+count, sharded dedup
@@ -273,4 +273,4 @@ scc-blood/
 ## Credits
 
 - All language definitions, counting semantics, metrics, and reference fixtures originate from Ben Boyter and contributors' [`boyter/scc`](https://github.com/boyter/scc) (MIT License).
-- Built with the [Blood](https://github.com/anomalyco/blood) `0.0.25` toolchain packaged via [`grisetio/blood-nix`](https://github.com/grisetio/blood-nix).
+- Built with the [Blood](https://github.com/anomalyco/blood) `0.0.28` toolchain packaged via [`grisetio/blood-nix`](https://github.com/grisetio/blood-nix).

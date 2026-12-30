@@ -2,7 +2,7 @@
 namespace scc_blood
 
 /// Package version string.
-pub const VERSION: str = "0.0.3"
+pub const VERSION: str = "0.0.4"
 
 /// Maximum files processed inline inside a single `Dir` task before sharding into `FileBatch`es.
 const INLINE_FILE_THRESHOLD: u64 = 24

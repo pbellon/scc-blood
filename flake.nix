@@ -1,5 +1,5 @@
 {
-  description = "Reproducible Blood 0.0.25 package and devShell for scc-blood";
+  description = "Reproducible Blood 0.0.28 package and devShell for scc-blood";
 
   # Usage:
   #   nix develop
@@ -17,7 +17,7 @@
 
     # Upstream github:anomalyco/blood does not expose a flake.nix.
     # Consume github:grisetio/blood-nix (packaging the prebuilt official
-    # blood 0.0.25 release tarball + sealed std-store with zero local compiler build).
+    # blood 0.0.28 release tarball + sealed std-store with zero local compiler build).
     blood-nix = {
       url = "github:grisetio/blood-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -42,10 +42,10 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
-          blood = blood-nix.legacyPackages.${system}.blood_0_0_25;
+          blood = blood-nix.packages.${system}.blood;
           scc-blood = pkgs.stdenvNoCC.mkDerivation {
             pname = "scc-blood";
-            version = "0.0.3";
+            version = "0.0.4";
 
             src = pkgs.lib.fileset.toSource {
               root = ./.;
@@ -74,7 +74,7 @@
             '';
 
             meta = {
-              description = "Experimental pure Blood 0.0.25 port of boyter/scc core counting engine and CLI";
+              description = "Experimental pure Blood 0.0.28 port of boyter/scc core counting engine and CLI";
               homepage = "https://github.com/pbellon/scc-blood";
               mainProgram = "scc-blood";
               platforms = systems;
@@ -99,7 +99,7 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
-          blood = blood-nix.legacyPackages.${system}.blood_0_0_25;
+          blood = blood-nix.packages.${system}.blood;
         in
         {
           default = pkgs.mkShell {
@@ -114,7 +114,7 @@
               # Go toolchain (>= 1.26.4 required by ref/scc/go.mod; pkgs.go is 1.27.4)
               pkgs.go
 
-              # Blood 0.0.25 toolchain (prebuilt release via blood-nix)
+              # Blood 0.0.28 toolchain (prebuilt release via blood-nix)
               blood
 
               # External benchmark comparator

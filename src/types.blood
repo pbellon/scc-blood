@@ -3,7 +3,7 @@
 namespace scc_blood
 
 /// Version of the `scc-blood` implementation (kept in sync with `package.blood`).
-pub const SCC_BLOOD_VERSION: str = "0.0.3"
+pub const SCC_BLOOD_VERSION: str = "0.0.4"
 
 /// Matches `ref/scc/processor/processor.go` Version.
 pub const SCC_VERSION: str = "4.2.0 (beta)"
