@@ -1,0 +1,184 @@
+[
+  {
+    "Name": "JavaScript",
+    "Bytes": 530,
+    "CodeBytes": 0,
+    "Lines": 12,
+    "Code": 5,
+    "Comment": 7,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 2,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "JavaScript",
+        "PossibleLanguages": [
+          "JavaScript"
+        ],
+        "Filename": "7010-regex_literal_holding_a_quote.js",
+        "Extension": "js",
+        "Location": "ref/scc/examples/linejudge/7010-regex_literal_holding_a_quote.js",
+        "Symlocation": "",
+        "Bytes": 265,
+        "Lines": 6,
+        "Code": 2,
+        "Comment": 4,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "JavaScript",
+        "PossibleLanguages": [
+          "JavaScript"
+        ],
+        "Filename": "7020-regex_holding_a_comment_opener.js",
+        "Extension": "js",
+        "Location": "ref/scc/examples/linejudge/7020-regex_holding_a_comment_opener.js",
+        "Symlocation": "",
+        "Bytes": 265,
+        "Lines": 6,
+        "Code": 3,
+        "Comment": 3,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Rust",
+    "Bytes": 816,
+    "CodeBytes": 0,
+    "Lines": 19,
+    "Code": 4,
+    "Comment": 15,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 2,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Rust",
+        "PossibleLanguages": [
+          "Rust"
+        ],
+        "Filename": "4010-char_literal_holding_a_quote.rs",
+        "Extension": "rs",
+        "Location": "ref/scc/examples/linejudge/4010-char_literal_holding_a_quote.rs",
+        "Symlocation": "",
+        "Bytes": 443,
+        "Lines": 9,
+        "Code": 1,
+        "Comment": 8,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Rust",
+        "PossibleLanguages": [
+          "Rust"
+        ],
+        "Filename": "4020-two_char_literals_holding_escapes.rs",
+        "Extension": "rs",
+        "Location": "ref/scc/examples/linejudge/4020-two_char_literals_holding_escapes.rs",
+        "Symlocation": "",
+        "Bytes": 373,
+        "Lines": 10,
+        "Code": 3,
+        "Comment": 7,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "TypeScript",
+    "Bytes": 720,
+    "CodeBytes": 0,
+    "Lines": 14,
+    "Code": 5,
+    "Comment": 9,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 2,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "TypeScript",
+        "PossibleLanguages": [
+          "Qt Translation Source",
+          "TypeScript"
+        ],
+        "Filename": "7010-regex_literal_holding_a_quote.ts",
+        "Extension": "ts",
+        "Location": "ref/scc/examples/linejudge/7010-regex_literal_holding_a_quote.ts",
+        "Symlocation": "",
+        "Bytes": 356,
+        "Lines": 7,
+        "Code": 2,
+        "Comment": 5,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "TypeScript",
+        "PossibleLanguages": [
+          "Qt Translation Source",
+          "TypeScript"
+        ],
+        "Filename": "7020-regex_holding_a_comment_opener.ts",
+        "Extension": "ts",
+        "Location": "ref/scc/examples/linejudge/7020-regex_holding_a_comment_opener.ts",
+        "Symlocation": "",
+        "Bytes": 364,
+        "Lines": 7,
+        "Code": 3,
+        "Comment": 4,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  }
+]

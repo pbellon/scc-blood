@@ -1,0 +1,68 @@
+create table metadata (   -- github.com/boyter/scc v 4.2.0 (beta)
+             timestamp text,
+             Project   text,
+             elapsed_s real,
+             estimated_cost real,
+             estimated_schedule_months real,
+             estimated_people real);
+create table t        (
+             Project       text   ,
+             Language      text   ,
+             File          text   ,
+             File_dirname  text   ,
+             File_basename text   ,
+             nByte         integer,
+             nBlank        integer,
+             nComment      integer,
+             nCode         integer,
+             nComplexity   integer,
+             nUloc         integer    
+);
+begin transaction;
+insert into t values('bench/corpus_edge', 'BASH', 'bench/corpus_edge/shebangs/bash_tool', 'bench/corpus_edge/shebangs/', 'bash_tool', 100, 1, 2, 4, 1, 0);
+insert into t values('bench/corpus_edge', 'C Header', 'bench/corpus_edge/shared_ext/header_c.h', 'bench/corpus_edge/shared_ext/', 'header_c.h', 116, 0, 0, 5, 0, 0);
+insert into t values('bench/corpus_edge', 'C#', 'bench/corpus_edge/special/generated_xml_tag.cs', 'bench/corpus_edge/special/', 'generated_xml_tag.cs', 122, 0, 1, 5, 0, 0);
+insert into t values('bench/corpus_edge', 'C#', 'bench/corpus_edge/strings/csharp_verbatim.cs', 'bench/corpus_edge/strings/', 'csharp_verbatim.cs', 299, 0, 1, 6, 1, 0);
+insert into t values('bench/corpus_edge', 'C', 'bench/corpus_edge/comments/c_edge.c', 'bench/corpus_edge/comments/', 'c_edge.c', 629, 2, 6, 19, 8, 0);
+insert into t values('bench/corpus_edge', 'C', 'bench/corpus_edge/line_endings/utf8_bom_only.c', 'bench/corpus_edge/line_endings/', 'utf8_bom_only.c', 3, 0, 0, 0, 0, 0);
+insert into t values('bench/corpus_edge', 'C', 'bench/corpus_edge/line_endings/whitespace_no_nl.c', 'bench/corpus_edge/line_endings/', 'whitespace_no_nl.c', 6, 1, 0, 0, 0, 0);
+insert into t values('bench/corpus_edge', 'C++ Header', 'bench/corpus_edge/shared_ext/header_cpp.h', 'bench/corpus_edge/shared_ext/', 'header_cpp.h', 128, 0, 0, 9, 0, 0);
+insert into t values('bench/corpus_edge', 'C++', 'bench/corpus_edge/strings/cpp_raw.cpp', 'bench/corpus_edge/strings/', 'cpp_raw.cpp', 228, 0, 1, 9, 2, 0);
+insert into t values('bench/corpus_edge', 'Go', 'bench/corpus_edge/comments/go_edge.go', 'bench/corpus_edge/comments/', 'go_edge.go', 433, 1, 4, 16, 7, 0);
+insert into t values('bench/corpus_edge', 'Go', 'bench/corpus_edge/ignores/.hidden_dir/inside_hidden.go', 'bench/corpus_edge/ignores/.hidden_dir/', 'inside_hidden.go', 30, 0, 0, 2, 0, 0);
+insert into t values('bench/corpus_edge', 'Go', 'bench/corpus_edge/ignores/nested/local_keep.go', 'bench/corpus_edge/ignores/nested/', 'local_keep.go', 28, 0, 0, 2, 0, 0);
+insert into t values('bench/corpus_edge', 'Go', 'bench/corpus_edge/line_endings/crlf.go', 'bench/corpus_edge/line_endings/', 'crlf.go', 130, 1, 1, 7, 2, 0);
+insert into t values('bench/corpus_edge', 'Go', 'bench/corpus_edge/line_endings/whitespace_only.go', 'bench/corpus_edge/line_endings/', 'whitespace_only.go', 13, 3, 0, 0, 0, 0);
+insert into t values('bench/corpus_edge', 'Go', 'bench/corpus_edge/special/generated_do_not_edit.go', 'bench/corpus_edge/special/', 'generated_do_not_edit.go', 140, 1, 1, 5, 0, 0);
+insert into t values('bench/corpus_edge', 'HTML', 'bench/corpus_edge/comments/html_edge.html', 'bench/corpus_edge/comments/', 'html_edge.html', 220, 0, 4, 7, 0, 0);
+insert into t values('bench/corpus_edge', 'Haskell', 'bench/corpus_edge/comments/haskell_nested.hs', 'bench/corpus_edge/comments/', 'haskell_nested.hs', 378, 2, 5, 10, 4, 0);
+insert into t values('bench/corpus_edge', 'JavaScript', 'bench/corpus_edge/line_endings/crlf_no_eof_nl.js', 'bench/corpus_edge/line_endings/', 'crlf_no_eof_nl.js', 76, 1, 1, 3, 0, 0);
+insert into t values('bench/corpus_edge', 'JavaScript', 'bench/corpus_edge/special/minified.js', 'bench/corpus_edge/special/', 'minified.js', 460, 0, 0, 1, 0, 0);
+insert into t values('bench/corpus_edge', 'Lua', 'bench/corpus_edge/comments/lua_edge.lua', 'bench/corpus_edge/comments/', 'lua_edge.lua', 375, 0, 7, 12, 5, 0);
+insert into t values('bench/corpus_edge', 'Nix', 'bench/corpus_edge/strings/nix_indented.nix', 'bench/corpus_edge/strings/', 'nix_indented.nix', 180, 0, 2, 9, 2, 0);
+insert into t values('bench/corpus_edge', 'Objective C', 'bench/corpus_edge/shared_ext/header_objc.h', 'bench/corpus_edge/shared_ext/', 'header_objc.h', 130, 0, 0, 5, 0, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/comments/python_edge.py', 'bench/corpus_edge/comments/', 'python_edge.py', 674, 1, 6, 14, 0, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/duplicates/dup_a.py', 'bench/corpus_edge/duplicates/', 'dup_a.py', 161, 0, 1, 6, 2, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/duplicates/dup_b.py', 'bench/corpus_edge/duplicates/', 'dup_b.py', 161, 0, 1, 6, 2, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/duplicates/sub/dup_c.py', 'bench/corpus_edge/duplicates/sub/', 'dup_c.py', 161, 0, 1, 6, 2, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/duplicates/unique.py', 'bench/corpus_edge/duplicates/', 'unique.py', 173, 0, 1, 6, 2, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/ignores/.hidden_file.py', 'bench/corpus_edge/ignores/', '.hidden_file.py', 32, 0, 1, 1, 0, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/ignores/excluded_me/skip_via_flag.py', 'bench/corpus_edge/ignores/excluded_me/', 'skip_via_flag.py', 48, 0, 1, 1, 0, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/ignores/keep.ignored.py', 'bench/corpus_edge/ignores/', 'keep.ignored.py', 28, 0, 1, 1, 0, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/ignores/kept.py', 'bench/corpus_edge/ignores/', 'kept.py', 25, 0, 1, 1, 0, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/ignores/nested/deep_skip/keep_me.py', 'bench/corpus_edge/ignores/nested/deep_skip/', 'keep_me.py', 24, 0, 1, 1, 0, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/ignores/nested/local_keep.ignored.py', 'bench/corpus_edge/ignores/nested/', 'local_keep.ignored.py', 36, 0, 1, 1, 0, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/line_endings/empty.py', 'bench/corpus_edge/line_endings/', 'empty.py', 0, 0, 0, 0, 0, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/line_endings/lone_cr.py', 'bench/corpus_edge/line_endings/', 'lone_cr.py', 78, 0, 1, 0, 0, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/line_endings/one_line_no_nl.py', 'bench/corpus_edge/line_endings/', 'one_line_no_nl.py', 6, 0, 0, 1, 0, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/line_endings/one_newline.py', 'bench/corpus_edge/line_endings/', 'one_newline.py', 1, 1, 0, 0, 0, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/line_endings/utf8_bom_multibyte.py', 'bench/corpus_edge/line_endings/', 'utf8_bom_multibyte.py', 225, 2, 1, 5, 2, 0);
+insert into t values('bench/corpus_edge', 'Python', 'bench/corpus_edge/shebangs/py_tool', 'bench/corpus_edge/shebangs/', 'py_tool', 110, 1, 2, 3, 1, 0);
+insert into t values('bench/corpus_edge', 'Rust', 'bench/corpus_edge/comments/rust_nested.rs', 'bench/corpus_edge/comments/', 'rust_nested.rs', 600, 1, 9, 18, 9, 0);
+insert into t values('bench/corpus_edge', 'SQL', 'bench/corpus_edge/comments/sql_edge.sql', 'bench/corpus_edge/comments/', 'sql_edge.sql', 258, 0, 3, 7, 0, 0);
+insert into t values('bench/corpus_edge', 'Shell', 'bench/corpus_edge/comments/shell_edge.sh', 'bench/corpus_edge/comments/', 'shell_edge.sh', 280, 3, 2, 11, 3, 0);
+insert into t values('bench/corpus_edge', 'Shell', 'bench/corpus_edge/shebangs/sh_tool', 'bench/corpus_edge/shebangs/', 'sh_tool', 36, 0, 2, 1, 0, 0);
+commit;
+begin transaction;
+insert into metadata values('<TIMESTAMP>', 'bench/corpus_edge', <ELAPSED>, 5668.334681, 1.926236, 0.261406);
+commit;

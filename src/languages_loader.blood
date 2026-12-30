@@ -1,0 +1,1113 @@
+/// Custom `--languages-file` JSON loader/validator, `--count-as`, `--count-as-pattern`,
+/// `--remap-*`, lazy `LanguageFeature` registry, and exact `--languages` formatter.
+/// Exact port of `ref/scc/processor/languages_file.go` and `ref/scc/processor/processor.go`.
+namespace scc_blood
+
+/// Error returned when loading or validating custom language definitions.
+pub struct LanguageLoadError {
+    message: str
+}
+
+/// Compiled `--count-as-pattern` rule (`ref/scc/processor/processor.go:260-263`).
+pub struct CompiledCountRule {
+    name: str
+    engine: MatchEngine
+    pattern: str
+    regex: Option<CompiledRegex>
+}
+
+/// Complete, isolated language database & lazy `LanguageFeature` registry for a run.
+/// Unmodified built-ins remain in `.rodata` (`src/languages_data.blood`) and decode lazily.
+pub struct LanguageRegistry {
+    overrides: Map<str, LanguageDef>
+    ext_to_lang: Map<str, Vec<str>>
+    filename_to_lang: Map<str, str>
+    shebang_to_lang: Map<str, Vec<str>>
+    custom_ext_claims: Map<str, str>
+    custom_filename_claims: Map<str, str>
+    custom_shebang_claims: Map<str, str>
+    custom_overridden_names: Set<str>
+    custom_language_names: Set<str>
+    minted_pattern_names: Set<str>
+    count_rules: Vec<CompiledCountRule>
+    remap_all: Vec<RemapRule>
+    remap_unknown: Vec<RemapRule>
+    features: Map<str, LanguageFeature>
+    no_complexity: bool
+    warnings: Vec<str>
+}
+
+// ============================================================================
+// String / Validation Helpers
+// ============================================================================
+
+priv fn has_newline(s: str) -> bool {
+    let raw: [u8] = s
+    for b in raw {
+        if b == '\n' || b == '\r' {
+            return true
+        }
+    }
+    false
+}
+
+priv fn trim_leading_dot(s: str) -> str {
+    let raw: [u8] = s
+    if raw.len() > 0 && raw[0] == '.' {
+        std.text.from_utf8_lossy(raw[1..])
+    } else {
+        s.clone()
+    }
+}
+
+priv fn join_str_slice(items: [str], sep: str) -> str {
+    let out = std.bytes.Bytes.new()
+    for i in 0..items.len() {
+        if i > 0 {
+            out.push_str(sep)
+        }
+        out.push_str(items[i])
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+priv fn contains_str_in(xs: [str], want: str) -> bool {
+    for x in xs {
+        if x == want {
+            return true
+        }
+    }
+    false
+}
+
+priv fn split_char(s: str, sep: u8) -> Vec<str> {
+    let raw: [u8] = s
+    let out: Vec<str> = []
+    let start: u64 = 0
+    for i in 0..raw.len() {
+        if raw[i] == sep {
+            out.push(std.text.from_utf8_lossy(raw[start..i]))
+            start = i + 1
+        }
+    }
+    out.push(std.text.from_utf8_lossy(raw[start..]))
+    out
+}
+
+// ============================================================================
+// Strict JSON Parsing & Validation (`ref/scc/processor/languages_file.go`)
+// ============================================================================
+
+priv fn parse_json_str_array(cur: std.json.Cursor, path: str, field: str) -> Vec<str> fails { LanguageLoadError } {
+    let kind = try {
+        cur.kind()?
+    } catch {
+        std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": invalid $field" },
+    }
+    if kind is .Null {
+        return []
+    }
+    if !(kind is .Array) {
+        fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": expected array for $field" }
+    }
+    let out: Vec<str> = []
+    let iter = cur
+    loop () {
+        let next = try {
+            iter.next_elem()?
+        } catch {
+            std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": malformed array in $field" },
+        }
+        match next {
+            .None => break,
+            .Some(elem) => {
+                let s = try {
+                    elem.as_str()?
+                } catch {
+                    std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": expected string in $field" },
+                }
+                out.push(move s)
+            },
+        }
+    }
+    out
+}
+
+priv fn parse_json_bool(cur: std.json.Cursor, path: str, field: str) -> bool fails { LanguageLoadError } {
+    try {
+        cur.as_bool()?
+    } catch {
+        std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": expected bool for $field" },
+    }
+}
+
+priv fn parse_json_str(cur: std.json.Cursor, path: str, field: str) -> str fails { LanguageLoadError } {
+    try {
+        cur.as_str()?
+    } catch {
+        std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": expected string for $field" },
+    }
+}
+
+priv fn parse_json_multi_line(cur: std.json.Cursor, path: str) -> Vec<MultiLinePair> fails { LanguageLoadError } {
+    let kind = try {
+        cur.kind()?
+    } catch {
+        std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": invalid multi_line" },
+    }
+    if kind is .Null {
+        return []
+    }
+    if !(kind is .Array) {
+        fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": expected array for multi_line" }
+    }
+    let out: Vec<MultiLinePair> = []
+    let iter = cur
+    loop () {
+        let next = try {
+            iter.next_elem()?
+        } catch {
+            std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": malformed multi_line" },
+        }
+        match next {
+            .None => break,
+            .Some(elem) => {
+                let pair = parse_json_str_array(elem, path, "multi_line[]")?
+                if pair.len() != 2 {
+                    fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": multi_line entry must have length 2" }
+                }
+                let open = pair[0].clone()
+                let close = pair[1].clone()
+                out.push(MultiLinePair { open, close })
+            },
+        }
+    }
+    out
+}
+
+priv fn parse_json_quotes(cur: std.json.Cursor, path: str) -> Vec<QuoteDef> fails { LanguageLoadError } {
+    let kind = try {
+        cur.kind()?
+    } catch {
+        std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": invalid quotes" },
+    }
+    if kind is .Null {
+        return []
+    }
+    if !(kind is .Array) {
+        fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": expected array for quotes" }
+    }
+    let out: Vec<QuoteDef> = []
+    let iter = cur
+    loop () {
+        let next = try {
+            iter.next_elem()?
+        } catch {
+            std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": malformed quotes" },
+        }
+        match next {
+            .None => break,
+            .Some(elem) => {
+                let ekind = try {
+                    elem.kind()?
+                } catch {
+                    std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": invalid quote object" },
+                }
+                if !(ekind is .Object) {
+                    fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": quote entry must be an object" }
+                }
+                let start: str = ""
+                let end: str = ""
+                let ignore_escape = false
+                let doc_string = false
+                let delimited = false
+                let obj = elem
+                loop () {
+                    let nf = try {
+                        obj.next_field()?
+                    } catch {
+                        std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": malformed quote field" },
+                    }
+                    match nf {
+                        .None => break,
+                        .Some(f) => {
+                            let k = try {
+                                f.key_str()?
+                            } catch {
+                                std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": malformed quote key" },
+                            }
+                            if k == "start" {
+                                start = parse_json_str(f.value, path, "quotes.start")?
+                            } else if k == "end" {
+                                end = parse_json_str(f.value, path, "quotes.end")?
+                            } else if k == "ignoreEscape" {
+                                ignore_escape = parse_json_bool(f.value, path, "quotes.ignoreEscape")?
+                            } else if k == "docString" {
+                                doc_string = parse_json_bool(f.value, path, "quotes.docString")?
+                            } else if k == "delimited" {
+                                delimited = parse_json_bool(f.value, path, "quotes.delimited")?
+                            } else {
+                                fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": unknown field \"$k\"" }
+                            }
+                        },
+                    }
+                }
+                out.push(QuoteDef { start, end, ignore_escape, doc_string, delimited })
+            },
+        }
+    }
+    out
+}
+
+priv fn parse_json_heuristics(cur: std.json.Cursor, path: str) -> Vec<HeuristicDef> fails { LanguageLoadError } {
+    let kind = try {
+        cur.kind()?
+    } catch {
+        std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": invalid heuristics" },
+    }
+    if kind is .Null {
+        return []
+    }
+    if !(kind is .Array) {
+        fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": expected array for heuristics" }
+    }
+    let out: Vec<HeuristicDef> = []
+    let iter = cur
+    loop () {
+        let next = try {
+            iter.next_elem()?
+        } catch {
+            std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": malformed heuristics" },
+        }
+        match next {
+            .None => break,
+            .Some(elem) => {
+                let ekind = try {
+                    elem.kind()?
+                } catch {
+                    std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": invalid heuristic object" },
+                }
+                if !(ekind is .Object) {
+                    fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": heuristic entry must be an object" }
+                }
+                let pattern: str = ""
+                let literals: Vec<str> = []
+                let anchored = false
+                let obj = elem
+                loop () {
+                    let nf = try {
+                        obj.next_field()?
+                    } catch {
+                        std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": malformed heuristic field" },
+                    }
+                    match nf {
+                        .None => break,
+                        .Some(f) => {
+                            let k = try {
+                                f.key_str()?
+                            } catch {
+                                std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": malformed heuristic key" },
+                            }
+                            if k == "pattern" {
+                                pattern = parse_json_str(f.value, path, "heuristics.pattern")?
+                            } else if k == "literals" {
+                                literals = parse_json_str_array(f.value, path, "heuristics.literals")?
+                            } else if k == "anchored" {
+                                anchored = parse_json_bool(f.value, path, "heuristics.anchored")?
+                            } else {
+                                fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": unknown field \"$k\"" }
+                            }
+                        },
+                    }
+                }
+                out.push(HeuristicDef { pattern, literals, anchored })
+            },
+        }
+    }
+    out
+}
+
+priv fn parse_json_language(name: str, cur: std.json.Cursor, path: str) -> LanguageDef fails { LanguageLoadError } {
+    let kind = try {
+        cur.kind()?
+    } catch {
+        std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": invalid language object for \"$name\"" },
+    }
+    if !(kind is .Object) {
+        fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": language \"$name\" must be an object" }
+    }
+    let lang = LanguageDef { name: name.clone() }
+    let obj = cur
+    loop () {
+        let nf = try {
+            obj.next_field()?
+        } catch {
+            std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": malformed JSON in language \"$name\"" },
+        }
+        match nf {
+            .None => break,
+            .Some(f) => {
+                let k = try {
+                    f.key_str()?
+                } catch {
+                    std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": malformed field key in language \"$name\"" },
+                }
+                if k == "line_comment" {
+                    lang.line_comment = parse_json_str_array(f.value, path, k)?
+                } else if k == "complexitychecks" {
+                    lang.complexity_checks = parse_json_str_array(f.value, path, k)?
+                } else if k == "complexitychecks_postfix" {
+                    lang.complexity_checks_postfix = parse_json_str_array(f.value, path, k)?
+                } else if k == "complexitychecks_postfix_excludes" {
+                    lang.complexity_checks_postfix_excludes = parse_json_str_array(f.value, path, k)?
+                } else if k == "extensions" {
+                    lang.extensions = parse_json_str_array(f.value, path, k)?
+                } else if k == "multi_line" {
+                    lang.multi_line = parse_json_multi_line(f.value, path)?
+                } else if k == "quotes" {
+                    lang.quotes = parse_json_quotes(f.value, path)?
+                } else if k == "keywords" {
+                    lang.keywords = parse_json_str_array(f.value, path, k)?
+                } else if k == "heuristics" {
+                    lang.heuristics = parse_json_heuristics(f.value, path)?
+                } else if k == "filenames" {
+                    lang.filenames = parse_json_str_array(f.value, path, k)?
+                } else if k == "shebangs" {
+                    lang.shebangs = parse_json_str_array(f.value, path, k)?
+                } else if k == "extensionFile" {
+                    lang.extension_file = parse_json_bool(f.value, path, k)?
+                } else if k == "nestedmultiline" {
+                    lang.nested_multi_line = parse_json_bool(f.value, path, k)?
+                } else if k == "linesplice" {
+                    lang.line_splice = parse_json_bool(f.value, path, k)?
+                } else if k == "escape" {
+                    lang.escape = parse_json_str(f.value, path, k)?
+                } else if k == "doubledquote" {
+                    lang.doubled_quote = parse_json_bool(f.value, path, k)?
+                } else if k == "closerescapes" {
+                    lang.closer_escapes = parse_json_str(f.value, path, k)?
+                } else if k == "caseinsensitive" {
+                    lang.case_insensitive = parse_json_bool(f.value, path, k)?
+                } else if k == "commentisword" {
+                    lang.comment_is_word = parse_json_bool(f.value, path, k)?
+                } else if k == "codetokens" {
+                    lang.code_tokens = parse_json_str_array(f.value, path, k)?
+                } else if k == "heredoc" {
+                    lang.heredoc = parse_json_bool(f.value, path, k)?
+                } else {
+                    fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": unknown field \"$k\"" }
+                }
+            },
+        }
+    }
+    lang
+}
+
+priv fn validate_token_list(name: str, path: str, field: str, toks: [str]) fails { LanguageLoadError } {
+    for tok in toks {
+        if tok.is_empty() {
+            fail LanguageLoadError { message: "language \"$name\" in file \"$path\" has an empty $field token" }
+        }
+        if has_newline(tok) {
+            fail LanguageLoadError { message: "language \"$name\" in file \"$path\" has a $field token containing a newline" }
+        }
+    }
+}
+
+priv fn validate_custom_language(name: str, path: str, lang: LanguageDef) fails { LanguageLoadError } {
+    validate_token_list(name, path, "line_comment", lang.line_comment.view_of())?
+    validate_token_list(name, path, "complexitychecks", lang.complexity_checks.view_of())?
+    validate_token_list(name, path, "complexitychecks_postfix", lang.complexity_checks_postfix.view_of())?
+    validate_token_list(name, path, "complexitychecks_postfix_excludes", lang.complexity_checks_postfix_excludes.view_of())?
+    validate_token_list(name, path, "keywords", lang.keywords.view_of())?
+    validate_token_list(name, path, "extensions", lang.extensions.view_of())?
+    validate_token_list(name, path, "filenames", lang.filenames.view_of())?
+    validate_token_list(name, path, "shebangs", lang.shebangs.view_of())?
+    validate_token_list(name, path, "codetokens", lang.code_tokens.view_of())?
+
+    for i in 0..lang.multi_line.len() {
+        let pair = lang.multi_line[i]
+        if pair.open.is_empty() || pair.close.is_empty() {
+            fail LanguageLoadError { message: "language \"$name\" in file \"$path\" has an invalid multi_line entry $i: want a pair of non-empty strings" }
+        }
+        if has_newline(pair.open) || has_newline(pair.close) {
+            fail LanguageLoadError { message: "language \"$name\" in file \"$path\" has a multi_line entry $i containing a newline" }
+        }
+    }
+
+    for i in 0..lang.quotes.len() {
+        let q = lang.quotes[i]
+        if q.start.is_empty() || q.end.is_empty() {
+            fail LanguageLoadError { message: "language \"$name\" in file \"$path\" has an invalid quotes entry $i: start and end must both be non-empty" }
+        }
+    }
+
+    for h in lang.heuristics {
+        try {
+            let _ = compile_regex(h.pattern)?
+        } catch {
+            RegexError { message } => fail LanguageLoadError { message: "invalid heuristic regex \"${h.pattern}\" for language \"$name\" in file \"$path\": $message" },
+        }
+    }
+}
+
+/// Strictly parses and validates a single `--languages-file` JSON payload.
+/// Rejects unknown fields, trailing tokens after the root object, empty/newline tokens,
+/// malformed multi_line/quotes entries, and invalid heuristic regexes.
+pub fn parse_custom_languages_json(path: str, data: [u8]) -> Map<str, LanguageDef> fails { LanguageLoadError } {
+    let cur = std.json.Cursor.new(data)
+    let kind = try {
+        cur.kind()?
+    } catch {
+        std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": invalid JSON" },
+    }
+    if !(kind is .Object) {
+        fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": top-level value must be a JSON object" }
+    }
+
+    // Verify root object closes cleanly and nothing follows it.
+    let end_check = cur
+    try {
+        end_check.skip_value()?
+    } catch {
+        std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": malformed JSON" },
+    }
+    let after_ws = std.json.skip_ws(data, end_check.offset())
+    if after_ws < data.len() {
+        fail LanguageLoadError { message: "custom languages file \"$path\" holds more than one JSON object" }
+    }
+
+    let out = Map.new<str, LanguageDef>()
+    let iter = cur
+    loop () {
+        let nf = try {
+            iter.next_field()?
+        } catch {
+            std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": malformed JSON" },
+        }
+        match nf {
+            .None => break,
+            .Some(f) => {
+                let name = try {
+                    f.key_str()?
+                } catch {
+                    std.json.Bad { .. } => fail LanguageLoadError { message: "failed to parse custom languages file \"$path\": invalid language key" },
+                }
+                let lang = parse_json_language(name, f.value, path)?
+                validate_custom_language(name, path, lang)?
+                out.insert(move name, move lang)
+            },
+        }
+    }
+    out
+}
+
+priv fn normalise_custom_lang(mut lang: LanguageDef) {
+    // Extensions: lowercase, strip leading '.', skip empty, dedupe preserving order.
+    let seen_ext = Set.new<str>()
+    let exts: Vec<str> = []
+    for ext in lang.extensions {
+        let norm = trim_leading_dot(ascii_lower_str(ext))
+        if norm.is_empty() || seen_ext.contains(norm) {
+            continue
+        }
+        let _ = seen_ext.insert(norm.clone())
+        exts.push(move norm)
+    }
+    lang.extensions = exts
+
+    // Filenames: lowercase, keep leading '.', skip empty, dedupe preserving order.
+    let seen_fn = Set.new<str>()
+    let fns: Vec<str> = []
+    for fname in lang.filenames {
+        let norm = ascii_lower_str(fname)
+        if norm.is_empty() || seen_fn.contains(norm) {
+            continue
+        }
+        let _ = seen_fn.insert(norm.clone())
+        fns.push(move norm)
+    }
+    lang.filenames = fns
+}
+
+// ============================================================================
+// LanguageRegistry Construction & Operations
+// ============================================================================
+
+/// Creates a fresh registry initialized from the 382 compiled-in built-in languages.
+pub fn LanguageRegistry.new(no_complexity: bool) -> LanguageRegistry {
+    let reg = LanguageRegistry {
+        overrides: Map.new(),
+        ext_to_lang: Map.new(),
+        filename_to_lang: Map.new(),
+        shebang_to_lang: Map.new(),
+        custom_ext_claims: Map.new(),
+        custom_filename_claims: Map.new(),
+        custom_shebang_claims: Map.new(),
+        custom_overridden_names: Set.new(),
+        custom_language_names: Set.new(),
+        minted_pattern_names: Set.new(),
+        count_rules: [],
+        remap_all: [],
+        remap_unknown: [],
+        features: Map.new(),
+        no_complexity,
+        warnings: [],
+    }
+    rebuild_detection_indices(mut reg)
+    reg
+}
+
+/// Builds a fully configured `LanguageRegistry` from `Config` (reading any `--languages-file`
+/// via `std.sys.Fs`, then applying `--count-as`, `--count-as-pattern`, and `--remap-*`).
+pub fn LanguageRegistry.from_config(cfg: Config) -> LanguageRegistry needs { std.sys.Fs } fails { LanguageLoadError } {
+    let reg = LanguageRegistry.new(cfg.no_complexity)
+    if cfg.languages_files.len() > 0 {
+        let payloads: Vec<(str, Vec<u8>)> = Vec.with_capacity<(str, Vec<u8>)>(cfg.languages_files.len())
+        for path in cfg.languages_files {
+            let bytes = try {
+                std.sys.Fs.read(path)?
+            } catch {
+                std.sys.IoError { kind, .. } => {
+                    fail LanguageLoadError { message: "failed to open custom languages file \"$path\": ${kind.message()}" }
+                },
+            }
+            payloads.push((path.clone(), move bytes))
+        }
+        load_custom_languages_payloads(mut reg, payloads)?
+    }
+    configure_registry_rules(mut reg, cfg)
+    reg
+}
+
+/// Pure (no-Fs) helper to apply `--count-as`, `--count-as-pattern`, and `--remap-*` to `reg`.
+pub fn configure_registry_rules(mut reg: LanguageRegistry, cfg: Config) {
+    if !cfg.count_as.is_empty() {
+        apply_count_as(mut reg, cfg.count_as)
+    }
+    if cfg.count_as_pattern.len() > 0 || cfg.count_rules.len() > 0 {
+        apply_count_rules(mut reg, cfg.count_as_pattern, cfg.count_rules)
+    }
+    if !cfg.remap_all.is_empty() {
+        reg.remap_all = parse_remap_rules(cfg.remap_all)
+    }
+    if !cfg.remap_unknown.is_empty() {
+        reg.remap_unknown = parse_remap_rules(cfg.remap_unknown)
+    }
+}
+
+/// Atomically parses, validates, and merges custom language JSON payloads `(path, bytes)` into `reg`.
+pub fn load_custom_languages_payloads(
+    mut reg: LanguageRegistry,
+    payloads: Vec<(str, Vec<u8>)>,
+) fails { LanguageLoadError } {
+    if payloads.len() == 0 {
+        return
+    }
+    let merged = Map.new<str, LanguageDef>()
+    for item in payloads {
+        let (path, bytes) = item
+        let parsed = parse_custom_languages_json(path, bytes.view_of())?
+        let parsed_entries = parsed.into_entries()
+        for entry in move parsed_entries {
+            let (name, lang) = entry
+            merged.insert(move name, move lang)
+        }
+    }
+
+    // Normalise extensions & filenames in place.
+    merged.for_each_mut { _, mut lang => normalise_custom_lang(mut lang) }
+
+    // Warn on built-in overrides (sorted by name for deterministic output).
+    let custom_names: Vec<str> = []
+    merged.for_each { name, _ => custom_names.push(name.clone()) }
+    custom_names.sort()
+    for name in custom_names {
+        if has_language(reg, name) {
+            reg.warnings.push("warning: custom language \"$name\" overrides the built-in language of the same name")
+        }
+    }
+
+    // Resolve extension / filename / shebang claims deterministically.
+    claim_custom_tokens(mut reg, merged)
+
+    // Merge overrides and record overridden/custom names.
+    let merged_entries = merged.into_entries()
+    for entry in move merged_entries {
+        let (name, lang) = entry
+        if has_language(reg, name) {
+            let _ = reg.custom_overridden_names.insert(name.clone())
+        }
+        let _ = reg.custom_language_names.insert(name.clone())
+        let _ = reg.features.remove(name)
+        reg.overrides.insert(move name, move lang)
+    }
+
+    rebuild_detection_indices(mut reg)
+}
+
+priv fn claim_custom_tokens(mut reg: LanguageRegistry, merged: Map<str, LanguageDef>) {
+    let ext_claimants = Map.new<str, Vec<str>>()
+    let fn_claimants = Map.new<str, Vec<str>>()
+    let sb_claimants = Map.new<str, Vec<str>>()
+
+    merged.for_each { name, lang =>
+        for ext in lang.extensions {
+            ext_claimants.push_entry(ext.clone(), name.clone())
+        }
+        for fname in lang.filenames {
+            fn_claimants.push_entry(fname.clone(), name.clone())
+        }
+        for sb in lang.shebangs {
+            sb_claimants.push_entry(sb.clone(), name.clone())
+        }
+    }
+
+    resolve_claims(mut reg, ext_claimants, "extension", 0u8)
+    resolve_claims(mut reg, fn_claimants, "filename", 1u8)
+    resolve_claims(mut reg, sb_claimants, "shebang", 2u8)
+}
+
+priv fn resolve_claims(
+    mut reg: LanguageRegistry,
+    claimants: Map<str, Vec<str>>,
+    kind: str,
+    field_kind: u8,
+) {
+    let tokens: Vec<str> = []
+    claimants.for_each { tok, _ => tokens.push(tok.clone()) }
+    tokens.sort()
+
+    for tok in tokens {
+        let names = claimants.lookup(tok) ?? []
+        names.sort()
+        let winner = names[0].clone()
+        if names.len() > 1 {
+            let joined = join_str_slice(names.view_of(), ", ")
+            reg.warnings.push("warning: $kind \"$tok\" is claimed by both $joined; \"$winner\" wins")
+        }
+        let owners = existing_owners_of_token(reg, tok, field_kind, winner)
+        if owners.len() > 0 {
+            let joined_owners = join_str_slice(owners.view_of(), ", ")
+            reg.warnings.push("warning: custom language \"$winner\" takes over $kind \"$tok\" from $joined_owners")
+        }
+        if field_kind == 0u8 {
+            reg.custom_ext_claims.insert(tok.clone(), move winner)
+        } else if field_kind == 1u8 {
+            reg.custom_filename_claims.insert(tok.clone(), move winner)
+        } else {
+            reg.custom_shebang_claims.insert(tok.clone(), move winner)
+        }
+    }
+}
+
+priv fn existing_owners_of_token(
+    reg: LanguageRegistry,
+    token: str,
+    field_kind: u8,
+    exclude_winner: str,
+) -> Vec<str> {
+    let owners: Vec<str> = []
+    for i in 0..BUILTIN_LANGUAGE_COUNT {
+        let name = builtin_language_name(i)
+        if name == exclude_winner || reg.overrides.contains(name) {
+            continue
+        }
+        let (_, exts, fns, sbs) = builtin_language_detection_keys(i)
+        let matched = if field_kind == 0u8 {
+            contains_str_in(exts.view_of(), token)
+        } else if field_kind == 1u8 {
+            contains_str_in(fns.view_of(), token)
+        } else {
+            contains_str_in(sbs.view_of(), token)
+        }
+        if matched {
+            owners.push(name)
+        }
+    }
+    reg.overrides.for_each { name, lang =>
+        if name != exclude_winner {
+            let matched = if field_kind == 0u8 {
+                contains_str_in(lang.extensions.view_of(), token)
+            } else if field_kind == 1u8 {
+                contains_str_in(lang.filenames.view_of(), token)
+            } else {
+                contains_str_in(lang.shebangs.view_of(), token)
+            }
+            if matched {
+                owners.push(name.clone())
+            }
+        }
+    }
+    owners.sort()
+    owners
+}
+
+priv fn rebuild_detection_indices(mut reg: LanguageRegistry) {
+    reg.ext_to_lang.clear()
+    reg.filename_to_lang.clear()
+    reg.shebang_to_lang.clear()
+
+    // Insert in canonical alphabetical order so candidate lists are 100% deterministic.
+    for i in 0..builtin_language_count() {
+        let bname = builtin_language_name(i)
+        if reg.overrides.contains(bname) {
+            continue
+        }
+        let (name, exts, fns, sbs) = builtin_language_detection_keys(i)
+        register_detection_keys(mut reg, name, exts.view_of(), fns.view_of(), sbs.view_of())
+    }
+
+    let override_names: Vec<str> = []
+    reg.overrides.for_each { name, _ => override_names.push(name.clone()) }
+    override_names.sort()
+    for name in override_names {
+        if reg.overrides.get_view(name) is .Some(lang) {
+            let exts = lang.extensions.clone()
+            let fns = lang.filenames.clone()
+            let sbs = lang.shebangs.clone()
+            register_detection_keys(mut reg, name, exts.view_of(), fns.view_of(), sbs.view_of())
+        }
+    }
+}
+
+priv fn register_detection_keys(
+    mut reg: LanguageRegistry,
+    name: str,
+    exts: [str],
+    fns: [str],
+    sbs: [str],
+) {
+    for ext in exts {
+        if reg.custom_ext_claims.get_view(ext) is .Some(winner) {
+            if winner != name {
+                continue
+            }
+        }
+        reg.ext_to_lang.push_entry(ext.clone(), name.clone())
+    }
+    for fname in fns {
+        if reg.custom_filename_claims.get_view(fname) is .Some(winner) {
+            if winner != name {
+                continue
+            }
+        }
+        reg.filename_to_lang.insert(fname.clone(), name.clone())
+    }
+    if sbs.len() > 0 {
+        let kept: Vec<str> = []
+        for sb in sbs {
+            if reg.custom_shebang_claims.get_view(sb) is .Some(winner) {
+                if winner != name {
+                    continue
+                }
+            }
+            kept.push(sb.clone())
+        }
+        if kept.len() > 0 {
+            reg.shebang_to_lang.insert(name.clone(), move kept)
+        }
+    }
+}
+
+/// Reports whether `name` exists in `reg` (built-in or custom/minted override).
+pub fn has_language(reg: LanguageRegistry, name: str) -> bool {
+    reg.overrides.contains(name) || (builtin_language_index(name) is .Some(_))
+}
+
+/// Looks up the `LanguageDef` for `name` (checking custom overrides first, then lazy `.rodata`).
+priv fn get_language_def(reg: LanguageRegistry, name: str) -> Option<LanguageDef> {
+    if reg.overrides.get_cloned(name) is .Some(lang) {
+        return .Some(lang)
+    }
+    builtin_language_by_name(name)
+}
+
+/// Reports whether `name` was overridden by a `--languages-file` entry (disables COBOL/RPG/JS/TS/Rust hooks).
+priv fn is_custom_overridden(reg: LanguageRegistry, name: str) -> bool {
+    reg.custom_overridden_names.contains(name)
+}
+
+/// Lazily compiles and caches the `LanguageFeature` for `name` if present in `reg`.
+pub fn ensure_feature(mut reg: LanguageRegistry, name: str) {
+    if reg.features.contains(name) {
+        return
+    }
+    if get_language_def(reg, name) is .Some(def) {
+        let feat = compile_language_feature(def, reg.no_complexity)
+        reg.features.insert(name.clone(), move feat)
+    }
+}
+
+/// Borrows the compiled `LanguageFeature` for `name`, if already loaded via `ensure_feature`.
+priv fn get_feature_view(reg: LanguageRegistry, name: str) -> Option<view LanguageFeature> {
+    reg.features.get_view(name)
+}
+
+// ============================================================================
+// `--count-as`, `--count-as-pattern`, `--remap-*` (`ref/scc/processor/processor.go`)
+// ============================================================================
+
+priv fn resolve_base_language(reg: LanguageRegistry, target: str) -> Option<str> {
+    if has_language(reg, target) {
+        return .Some(target.clone())
+    }
+
+    // Folded match over all language names, alphabetically first wins.
+    let folded: Option<str> = .None
+    for i in 0..BUILTIN_LANGUAGE_COUNT {
+        let name = builtin_language_name(i)
+        if ascii_eq_fold(name, target) {
+            if folded is .None {
+                folded = .Some(name)
+            } else if folded is .Some(cur) && name < cur {
+                folded = .Some(name)
+            }
+        }
+    }
+    reg.overrides.for_each { name, _ =>
+        if ascii_eq_fold(name, target) {
+            if folded is .None {
+                folded = .Some(name.clone())
+            } else if folded is .Some(cur) && name < cur {
+                folded = .Some(name.clone())
+            }
+        }
+    }
+    if folded is .Some(found) {
+        return .Some(found)
+    }
+
+    // Extension fallback (alphabetically first candidate wins).
+    let low = ascii_lower_str(target)
+    if reg.ext_to_lang.get_view(low) is .Some(langs) {
+        if langs.len() > 0 {
+            let best = langs[0].clone()
+            for l in langs {
+                if l < best {
+                    best = l.clone()
+                }
+            }
+            return .Some(best)
+        }
+    }
+    .None
+}
+
+/// Applies `--count-as <from>:<to>,...` (`ref/scc/processor/processor.go:600-634`).
+pub fn apply_count_as(mut reg: LanguageRegistry, count_as: str) {
+    for rule_str in split_char(count_as, ',') {
+        let parts = split_char(rule_str, ':')
+        if parts.len() != 2 {
+            reg.warnings.push("ignoring malformed count-as rule \"$rule_str\": expected format <from>:<to>")
+            continue
+        }
+        let from_low = ascii_lower_str(parts[0])
+        if resolve_base_language(reg, parts[1]) is .Some(target) {
+            reg.ext_to_lang.insert(from_low.clone(), [target.clone()])
+            if reg.custom_filename_claims.get_view(from_low) is .Some(winner) {
+                if reg.filename_to_lang.get_view(from_low) is .Some(cur) {
+                    if cur == winner {
+                        reg.filename_to_lang.insert(from_low, target)
+                    }
+                }
+            }
+        } else {
+            reg.warnings.push("ignoring count-as rule \"$rule_str\": target \"${parts[1]}\" is not a known language or extension")
+        }
+    }
+}
+
+/// Parses `[engine:]pattern:name:baselang` (`ref/scc/processor/processor.go:698-730`).
+pub fn parse_count_as_pattern(s: str) -> CountRule fails { LanguageLoadError } {
+    let raw: [u8] = s
+    let engine = MatchEngine.Glob
+    let start: u64 = 0
+    if bytes_has_prefix(raw, b"re:") {
+        engine = .Regex
+        start = 3
+    } else if bytes_has_prefix(raw, b"glob:") {
+        engine = .Glob
+        start = 5
+    }
+    let rest = raw[start..]
+    let last_colon: Option<u64> = .None
+    let i = rest.len()
+    while i > 0 {
+        i -= 1
+        if rest[i] == ':' {
+            last_colon = .Some(i)
+            break
+        }
+    }
+    let .Some(lc) = last_colon else {
+        fail LanguageLoadError { message: "expected format [engine:]pattern:name:baselang" }
+    }
+    let name_colon: Option<u64> = .None
+    let j = lc
+    while j > 0 {
+        j -= 1
+        if rest[j] == ':' {
+            name_colon = .Some(j)
+            break
+        }
+    }
+    let .Some(nc) = name_colon else {
+        fail LanguageLoadError { message: "expected format [engine:]pattern:name:baselang" }
+    }
+    let pattern = std.text.from_utf8_lossy(rest[..nc])
+    let name = std.text.from_utf8_lossy(rest[(nc + 1)..lc])
+    let base_language = std.text.from_utf8_lossy(rest[(lc + 1)..])
+    if pattern.is_empty() || name.is_empty() || base_language.is_empty() {
+        fail LanguageLoadError { message: "pattern, name and baselang must all be non-empty" }
+    }
+    CountRule { engine, pattern, name, base_language }
+}
+
+/// Compiles and registers `--count-as-pattern` rules (`ref/scc/processor/processor.go:756-805`).
+pub fn apply_count_rules(
+    mut reg: LanguageRegistry,
+    raw_patterns: Vec<str>,
+    explicit_rules: Vec<CountRule>,
+) {
+    let rules: Vec<CountRule> = []
+    for r in explicit_rules {
+        rules.push(r.clone())
+    }
+    for s in raw_patterns {
+        try {
+            let parsed = parse_count_as_pattern(s)?
+            rules.push(move parsed)
+        } catch {
+            LanguageLoadError { message } => {
+                reg.warnings.push("ignoring malformed count-as-pattern rule \"$s\": $message")
+            },
+        }
+    }
+
+    for rule in rules {
+        let .Some(base) = resolve_base_language(reg, rule.base_language) else {
+            reg.warnings.push("ignoring count-as-pattern rule for \"${rule.name}\": base language \"${rule.base_language}\" is not a known language or extension")
+            continue
+        }
+        let compiled_re: Option<CompiledRegex> = if rule.engine is .Regex {
+            try {
+                .Some(compile_regex(rule.pattern)?)
+            } catch {
+                RegexError { message } => {
+                    reg.warnings.push("ignoring count-as-pattern rule for \"${rule.name}\": invalid pattern \"${rule.pattern}\": $message")
+                    continue
+                },
+            }
+        } else {
+            .None
+        }
+
+        if get_language_def(reg, base) is .Some(base_def) {
+            let cloned = LanguageDef {
+                name: rule.name.clone(),
+                extensions: [],
+                filenames: [],
+                shebangs: [],
+                ..base_def
+            }
+            if reg.custom_language_names.contains(rule.name) {
+                reg.warnings.push("warning: --count-as-pattern rule \"${rule.pattern}\" replaces the custom language \"${rule.name}\"")
+            }
+            let _ = reg.features.remove(rule.name)
+            let _ = reg.minted_pattern_names.insert(rule.name.clone())
+            reg.overrides.insert(rule.name.clone(), move cloned)
+            reg.count_rules.push(CompiledCountRule {
+                name: rule.name.clone(),
+                engine: rule.engine,
+                pattern: rule.pattern.clone(),
+                regex: compiled_re,
+            })
+        }
+    }
+}
+
+/// Parses `--remap-all` / `--remap-unknown` (`ref/scc/processor/processor.go:190-204`).
+pub fn parse_remap_rules(value: str) -> Vec<RemapRule> {
+    let out: Vec<RemapRule> = []
+    if value.is_empty() {
+        return out
+    }
+    for s in split_char(value, ',') {
+        let parts = split_char(s, ':')
+        if parts.len() == 2 {
+            out.push(RemapRule {
+                pattern: str_to_byte_vec(parts[0]),
+                language: parts[1].clone(),
+            })
+        }
+    }
+    out
+}
+
+/// Exact port of `PrintLanguages` (`ref/scc/processor/processor.go:1137-1165`):
+/// case-insensitive sorted `<Name> (<ext1,ext2,...,fname1,...>)\n`, respecting custom claims.
+pub fn format_languages_list_from(reg: LanguageRegistry) -> str {
+    let entries: Vec<(str, str)> = Vec.with_capacity<(str, str)>(BUILTIN_LANGUAGE_COUNT + reg.overrides.len())
+    for i in 0..BUILTIN_LANGUAGE_COUNT {
+        let name = builtin_language_name(i)
+        if !reg.overrides.contains(name) {
+            entries.push((ascii_lower_str(name), name))
+        }
+    }
+    reg.overrides.for_each { name, _ =>
+        if !reg.minted_pattern_names.contains(name) {
+            entries.push((ascii_lower_str(name), name.clone()))
+        }
+    }
+    entries.sort_by { a, b =>
+        let c = a.0.cmp(b.0)
+        if c is .Equal { a.1.cmp(b.1) } else { c }
+    }
+
+    let out = std.bytes.Bytes.with_capacity(16384)
+    for entry in entries {
+        let name = entry.1
+        out.push_str(name)
+        out.push_str(" (")
+        let first = true
+        if reg.overrides.get_view(name) is .Some(lang) {
+            for ext in lang.extensions {
+                if reg.custom_ext_claims.get_view(ext) is .Some(w) {
+                    if w != name { continue }
+                }
+                if !first { out.push_byte(',') }
+                out.push_str(ext)
+                first = false
+            }
+            for fname in lang.filenames {
+                if reg.custom_filename_claims.get_view(fname) is .Some(w) {
+                    if w != name { continue }
+                }
+                if !first { out.push_byte(',') }
+                out.push_str(fname)
+                first = false
+            }
+        } else if builtin_language_index(name) is .Some(idx) {
+            let (_, exts, fns, _) = builtin_language_detection_keys(idx)
+            for ext in exts {
+                if reg.custom_ext_claims.get_view(ext) is .Some(w) {
+                    if w != name { continue }
+                }
+                if !first { out.push_byte(',') }
+                out.push_str(ext)
+                first = false
+            }
+            for fname in fns {
+                if reg.custom_filename_claims.get_view(fname) is .Some(w) {
+                    if w != name { continue }
+                }
+                if !first { out.push_byte(',') }
+                out.push_str(fname)
+                first = false
+            }
+        }
+        out.push_str(")\n")
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}

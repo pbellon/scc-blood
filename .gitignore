@@ -1,0 +1,16 @@
+# Build & benchmark binaries
+bench/bin/
+scc-blood
+scc-go
+
+# Blood artifacts
+.blood/
+*.o
+
+# Nix result symlinks
+result
+result-*
+
+# Python bytecode
+__pycache__/
+*.pyc

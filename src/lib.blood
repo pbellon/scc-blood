@@ -1,0 +1,1519 @@
+/// Library API and parallel fused walk+count `PoolTasks` pipeline for `scc_blood`.
+namespace scc_blood
+
+/// Package version string.
+pub const VERSION: str = "0.1.0"
+
+/// Maximum files processed inline inside a single `Dir` task before sharding into `FileBatch`es.
+const INLINE_FILE_THRESHOLD: u64 = 24
+/// Number of files per parallel `FileBatch` when sharding large/flat directories.
+const FILE_BATCH_SIZE: u64 = 16
+
+/// Simple newline counter kept for micro-benchmark and property baseline.
+priv fn count_lines(data: [u8]) -> u64 {
+    if data.len() == 0 {
+        return 0
+    }
+    let lines: u64 = 0
+    for b in data {
+        if b == '\n' {
+            lines += 1
+        }
+    }
+    if data[data.len() - 1] != '\n' {
+        lines += 1
+    }
+    lines
+}
+
+// ============================================================================
+// 16-Shard Contention-Free Duplicate Index (`--no-duplicates` / `-d`)
+// ============================================================================
+
+/// 16-way sharded `DuplicateIndex` keyed by `dup_key[0] & 15`, cutting lock contention by 16×
+/// while computing BLAKE2b-256 digests completely outside any mutex.
+linear struct ShardedDupIndex {
+    s0: std.sync.Mutex<DuplicateIndex>
+    s1: std.sync.Mutex<DuplicateIndex>
+    s2: std.sync.Mutex<DuplicateIndex>
+    s3: std.sync.Mutex<DuplicateIndex>
+    s4: std.sync.Mutex<DuplicateIndex>
+    s5: std.sync.Mutex<DuplicateIndex>
+    s6: std.sync.Mutex<DuplicateIndex>
+    s7: std.sync.Mutex<DuplicateIndex>
+    s8: std.sync.Mutex<DuplicateIndex>
+    s9: std.sync.Mutex<DuplicateIndex>
+    s10: std.sync.Mutex<DuplicateIndex>
+    s11: std.sync.Mutex<DuplicateIndex>
+    s12: std.sync.Mutex<DuplicateIndex>
+    s13: std.sync.Mutex<DuplicateIndex>
+    s14: std.sync.Mutex<DuplicateIndex>
+    s15: std.sync.Mutex<DuplicateIndex>
+}
+
+priv fn ShardedDupIndex.new() -> ShardedDupIndex {
+    ShardedDupIndex {
+        s0: std.sync.Mutex.new(DuplicateIndex.new()),
+        s1: std.sync.Mutex.new(DuplicateIndex.new()),
+        s2: std.sync.Mutex.new(DuplicateIndex.new()),
+        s3: std.sync.Mutex.new(DuplicateIndex.new()),
+        s4: std.sync.Mutex.new(DuplicateIndex.new()),
+        s5: std.sync.Mutex.new(DuplicateIndex.new()),
+        s6: std.sync.Mutex.new(DuplicateIndex.new()),
+        s7: std.sync.Mutex.new(DuplicateIndex.new()),
+        s8: std.sync.Mutex.new(DuplicateIndex.new()),
+        s9: std.sync.Mutex.new(DuplicateIndex.new()),
+        s10: std.sync.Mutex.new(DuplicateIndex.new()),
+        s11: std.sync.Mutex.new(DuplicateIndex.new()),
+        s12: std.sync.Mutex.new(DuplicateIndex.new()),
+        s13: std.sync.Mutex.new(DuplicateIndex.new()),
+        s14: std.sync.Mutex.new(DuplicateIndex.new()),
+        s15: std.sync.Mutex.new(DuplicateIndex.new()),
+    }
+}
+
+priv fn ShardedDupIndex.check_and_add(d: ShardedDupIndex, size_bytes: i64, hash: [u8; 32]) -> bool {
+    let shard = hash[0] & 15u8
+    if shard == 0 {
+        d.s0.with { mut m => m.check_and_add(size_bytes, hash) }
+    } else if shard == 1 {
+        d.s1.with { mut m => m.check_and_add(size_bytes, hash) }
+    } else if shard == 2 {
+        d.s2.with { mut m => m.check_and_add(size_bytes, hash) }
+    } else if shard == 3 {
+        d.s3.with { mut m => m.check_and_add(size_bytes, hash) }
+    } else if shard == 4 {
+        d.s4.with { mut m => m.check_and_add(size_bytes, hash) }
+    } else if shard == 5 {
+        d.s5.with { mut m => m.check_and_add(size_bytes, hash) }
+    } else if shard == 6 {
+        d.s6.with { mut m => m.check_and_add(size_bytes, hash) }
+    } else if shard == 7 {
+        d.s7.with { mut m => m.check_and_add(size_bytes, hash) }
+    } else if shard == 8 {
+        d.s8.with { mut m => m.check_and_add(size_bytes, hash) }
+    } else if shard == 9 {
+        d.s9.with { mut m => m.check_and_add(size_bytes, hash) }
+    } else if shard == 10 {
+        d.s10.with { mut m => m.check_and_add(size_bytes, hash) }
+    } else if shard == 11 {
+        d.s11.with { mut m => m.check_and_add(size_bytes, hash) }
+    } else if shard == 12 {
+        d.s12.with { mut m => m.check_and_add(size_bytes, hash) }
+    } else if shard == 13 {
+        d.s13.with { mut m => m.check_and_add(size_bytes, hash) }
+    } else if shard == 14 {
+        d.s14.with { mut m => m.check_and_add(size_bytes, hash) }
+    } else {
+        d.s15.with { mut m => m.check_and_add(size_bytes, hash) }
+    }
+}
+
+priv fn release_sharded_dup(move d: ShardedDupIndex) {
+    let ShardedDupIndex { s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s15 } = d
+    let _ = std.sync.Mutex.into_inner(move s0)
+    let _ = std.sync.Mutex.into_inner(move s1)
+    let _ = std.sync.Mutex.into_inner(move s2)
+    let _ = std.sync.Mutex.into_inner(move s3)
+    let _ = std.sync.Mutex.into_inner(move s4)
+    let _ = std.sync.Mutex.into_inner(move s5)
+    let _ = std.sync.Mutex.into_inner(move s6)
+    let _ = std.sync.Mutex.into_inner(move s7)
+    let _ = std.sync.Mutex.into_inner(move s8)
+    let _ = std.sync.Mutex.into_inner(move s9)
+    let _ = std.sync.Mutex.into_inner(move s10)
+    let _ = std.sync.Mutex.into_inner(move s11)
+    let _ = std.sync.Mutex.into_inner(move s12)
+    let _ = std.sync.Mutex.into_inner(move s13)
+    let _ = std.sync.Mutex.into_inner(move s14)
+    let _ = std.sync.Mutex.into_inner(move s15)
+}
+
+// ============================================================================
+// Worker-Local Reusable Scratch State & Zero-Alloc File Counting
+// ============================================================================
+
+priv struct WorkerState {
+    buf: std.bytes.Bytes
+    utf16_buf: std.bytes.Bytes
+    lang_buf: str
+    uloc_out: Vec<u64>
+    count_scratch: CountScratch
+    det_scratch: DetectScratch
+    job: FileJob
+    local_feats: Map<str, LanguageFeature>
+    local_hints: Map<str, DetectorHint>
+    local_dup: DuplicateIndex
+    summary: SummaryTotals
+    empty_feat: LanguageFeature
+}
+
+priv fn WorkerState.new(opts: SummaryOptions) -> WorkerState {
+    WorkerState {
+        buf: std.bytes.Bytes.with_capacity(16384),
+        utf16_buf: std.bytes.Bytes.new(),
+        lang_buf: std.text.with_capacity(32),
+        uloc_out: [],
+        count_scratch: make_count_scratch(),
+        det_scratch: make_detect_scratch(),
+        job: FileJob {
+            language: std.text.with_capacity(32),
+            location: std.text.with_capacity(256),
+        },
+        local_feats: Map.new(),
+        local_hints: Map.new(),
+        local_dup: DuplicateIndex.new(),
+        summary: SummaryTotals.new(opts),
+        empty_feat: empty_language_feature(),
+    }
+}
+
+/// Counts `content` using `reg.features` or `ws.local_feats` (compiling lazily if needed).
+priv fn run_count_with_feature_cache(
+    reg: LanguageRegistry,
+    cfg: Config,
+    lang: str,
+    unsupported: bool,
+    content: [u8],
+    mut job: FileJob,
+    mut uloc_out: Vec<u64>,
+    mut count_scratch: CountScratch,
+    mut local_feats: Map<str, LanguageFeature>,
+    empty_feat: LanguageFeature,
+) {
+    let overridden = is_custom_overridden(reg, lang)
+    if !unsupported
+        && !overridden
+        && !cfg.generic_counter_only
+        && !cfg.cognitive
+        && !cfg.trace
+        && !cfg.no_large
+        && has_fast_counter(lang)
+    {
+        let _ = count_stats_fast_no_feature(mut job, content, cfg, mut uloc_out)
+        return
+    }
+    let _ = if get_feature_view(reg, lang) is .Some(feat) {
+        count_stats_with_scratch(mut job, content, feat, cfg, overridden, mut uloc_out, mut count_scratch)
+    } else if !unsupported && local_feats.get_view(lang) is .Some(lfeat) {
+        count_stats_with_scratch(mut job, content, lfeat, cfg, overridden, mut uloc_out, mut count_scratch)
+    } else if !unsupported && get_language_def(reg, lang) is .Some(def) {
+        let compiled = compile_language_feature(def, reg.no_complexity)
+        let res = count_stats_with_scratch(
+            mut job,
+            content,
+            compiled,
+            cfg,
+            overridden,
+            mut uloc_out,
+            mut count_scratch,
+        )
+        local_feats.insert(lang.clone(), move compiled)
+        res
+    } else {
+        count_stats_with_scratch(mut job, content, empty_feat, cfg, overridden, mut uloc_out, mut count_scratch)
+    }
+}
+
+/// Resolves regular/symlink kind, optional `--no-large` pre-read lstat, and optional `visited` dedup,
+/// then reads, detects, counts, and folds the file into `ws.summary` (zero allocs in summary mode).
+priv fn process_detected_file_common(
+    reg: LanguageRegistry,
+    cfg: Config,
+    opts: SummaryOptions,
+    path: str,
+    name: str,
+    sym_path: str,
+    outcome: DetectOutcome,
+    mut ws: WorkerState,
+) -> Option<(i64, [u8; 32], bool)> needs { std.sys.Fs } {
+    // Returns `.Some((decoded_len, dup_key, has_owned_job))` if counted & passed all filters.
+    // When `!opts.keep_files`, the counted stats sit in `ws.job` (zero FileJob alloc).
+    ws.buf.clear()
+    let read_res = if !sym_path.is_empty() {
+        try std.sys.Fs.read_into(sym_path, mut ws.buf)
+    } else {
+        try std.sys.Fs.read_into(path, mut ws.buf)
+    }
+    if read_res.is_err() {
+        return .None
+    }
+    let raw = ws.buf.view_of()
+    let disk_bytes = raw.len().to_i64()
+    let is_utf16 = decode_utf16_bom_into(raw, mut ws.utf16_buf)
+    let content = if is_utf16 { ws.utf16_buf.view_of() } else { raw }
+
+    let unsupported = false
+    std.text.clear(mut ws.job.language)
+    match outcome {
+        .None => return .None,
+        .Single { unsupported: u } => {
+            unsupported = u
+            std.text.push(mut ws.job.language, ws.det_scratch.single_lang)
+        },
+        .MultiExt => {
+            if reg.ext_to_lang.get_view(ws.det_scratch.matched_ext) is .Some(langs) {
+                let chosen = determine_language_with_cache(
+                    reg,
+                    mut ws.local_hints,
+                    "",
+                    langs.view_of(),
+                    content,
+                )
+                std.text.push(mut ws.job.language, chosen)
+            } else {
+                return .None
+            }
+        },
+    }
+
+    if apply_remap_all(reg, content) is .Some(remapped) {
+        std.text.clear(mut ws.job.language)
+        std.text.push(mut ws.job.language, remapped)
+    }
+    if ws.job.language == SHEBANG_LANGUAGE {
+        if apply_remap_unknown(reg, content) is .Some(remapped) {
+            std.text.clear(mut ws.job.language)
+            std.text.push(mut ws.job.language, remapped)
+        } else {
+            let cutoff = std.num.min(200u64, content.len())
+            let .Some(sb_lang) = detect_shebang(reg, content[..cutoff]) else {
+                return .None
+            }
+            std.text.clear(mut ws.job.language)
+            std.text.push(mut ws.job.language, sb_lang)
+        }
+    }
+
+    let need_location = opts.keep_files || (cfg.generated && cfg.generated_dirs.len() > 0)
+    if need_location {
+        std.text.clear(mut ws.job.location)
+        std.text.push(mut ws.job.location, path)
+    }
+    ws.job.bytes = disk_bytes
+    ws.uloc_out.clear()
+
+    std.text.clear(mut ws.lang_buf)
+    std.text.push(mut ws.lang_buf, ws.job.language)
+    run_count_with_feature_cache(
+        reg,
+        cfg,
+        ws.lang_buf,
+        unsupported,
+        content,
+        mut ws.job,
+        mut ws.uloc_out,
+        mut ws.count_scratch,
+        mut ws.local_feats,
+        ws.empty_feat,
+    )
+
+    let dup_key: [u8; 32] = if cfg.no_duplicates {
+        blake2b_256_file_key(ws.job.language, content)
+    } else {
+        [0u8; 32]
+    }
+    let decoded_len = content.len().to_i64()
+
+    if cfg.ignore_minified && ws.job.minified {
+        return .None
+    }
+    if cfg.ignore_generated && ws.job.generated {
+        return .None
+    }
+    if cfg.no_large && ws.job.lines >= cfg.large_line_count {
+        return .None
+    }
+    if ws.job.binary {
+        return .None
+    }
+
+    if opts.keep_files {
+        // Populate metadata fields only when keeping per-file records (`--by-file`, `sql`, `csv-stream`).
+        ws.job.filename = name.clone()
+        ws.job.extension = ws.det_scratch.ext_buf.clone()
+        ws.job.symlocation = sym_path.clone()
+        ws.job.possible_languages = match outcome {
+            .Single { .. } => [ws.det_scratch.single_lang.clone()],
+            .MultiExt => match reg.ext_to_lang.get_cloned(ws.det_scratch.matched_ext) {
+                .Some(ls) => ls,
+                .None => [],
+            },
+            .None => [],
+        }
+    }
+
+    .Some((decoded_len, dup_key, opts.keep_files))
+}
+
+priv fn fold_counted_job(mut ws: WorkerState, keep_files: bool) {
+    if !keep_files {
+        summary_add_file_view(mut ws.summary, ws.job, ws.uloc_out.view_of())
+        return
+    }
+    let owned = FileJob {
+        language: ws.job.language.clone(),
+        possible_languages: ws.job.possible_languages.clone(),
+        filename: ws.job.filename.clone(),
+        extension: ws.job.extension.clone(),
+        location: ws.job.location.clone(),
+        symlocation: ws.job.symlocation.clone(),
+        lines: ws.job.lines,
+        code: ws.job.code,
+        comment: ws.job.comment,
+        blank: ws.job.blank,
+        complexity: ws.job.complexity,
+        cognitive: ws.job.cognitive,
+        weighted_complexity: ws.job.weighted_complexity,
+        bytes: ws.job.bytes,
+        binary: ws.job.binary,
+        minified: ws.job.minified,
+        generated: ws.job.generated,
+        uloc: ws.job.uloc,
+        line_length: ws.job.line_length.clone(),
+    }
+    ws.summary.add_file(move owned, ws.uloc_out.view_of())
+}
+
+/// Resolves symlink/no_large filtering on a directory entry, skipping `lstat` for regular `.File`s
+/// whenever `!cfg.no_large`. Returns `.Some(sym_path)` if countable, `.None` if skipped.
+priv fn check_entry_kind_and_size(
+    cfg: Config,
+    path: str,
+    kind: std.sys.FileKind,
+) -> Option<str> needs { std.sys.Fs } {
+    if kind is .Dir || kind is .Other {
+        return .None
+    }
+    if kind is .Symlink {
+        if !cfg.include_symlinks {
+            return .None
+        }
+        let .Some(st) = (try std.sys.Fs.lstat(path)).ok() else {
+            return .None
+        }
+        if cfg.no_large && st.len.to_i64() >= cfg.large_byte_count {
+            return .None
+        }
+        let .Some(resolved) = (try std.sys.Fs.resolve(path)).ok() else {
+            return .None
+        }
+        let .Some(target_st) = (try std.sys.Fs.lstat(resolved)).ok() else {
+            return .None
+        }
+        if !(target_st.kind is .File) {
+            return .None
+        }
+        return .Some(resolved)
+    }
+    // Regular `.File`: skip `lstat` completely when `!cfg.no_large`!
+    if cfg.no_large {
+        let .Some(st) = (try std.sys.Fs.lstat(path)).ok() else {
+            return .None
+        }
+        if st.len.to_i64() >= cfg.large_byte_count {
+            return .None
+        }
+    }
+    .Some("")
+}
+
+// ============================================================================
+// Directory Ignore Loading & Filtering Helpers
+// ============================================================================
+
+priv fn load_dir_ignores(
+    cfg: Config,
+    dir: str,
+    env_git_dir_set: bool,
+    has_git_entry: bool,
+    git_entry_is_dir: bool,
+    files: [std.sys.DirEntry],
+    mut stack: IgnoreStack,
+    mut path_buf: str,
+) -> bool needs { std.sys.Fs } {
+    let added = false
+    if !cfg.no_gitignore && !env_git_dir_set && has_git_entry {
+        if read_git_info_exclude(dir, git_entry_is_dir) is .Some(excl_bytes) {
+            stack.gitignores.push(parse_gitignore(excl_bytes.view_of(), dir))
+            added = true
+        }
+    }
+    for f in files {
+        if !cfg.no_gitignore && f.name == ".gitignore" {
+            join_walk_path_into(mut path_buf, dir, f.name)
+            if (try std.sys.Fs.read(path_buf)).ok() is .Some(raw) {
+                stack.gitignores.push(parse_gitignore(raw.view_of(), dir))
+                added = true
+            }
+        }
+        if !cfg.no_ignore && f.name == ".ignore" {
+            join_walk_path_into(mut path_buf, dir, f.name)
+            if (try std.sys.Fs.read(path_buf)).ok() is .Some(raw) {
+                stack.ignores.push(parse_gitignore(raw.view_of(), dir))
+                added = true
+            }
+        }
+        if !cfg.no_gitmodule && f.name == ".gitmodules" {
+            join_walk_path_into(mut path_buf, dir, f.name)
+            if (try std.sys.Fs.read(path_buf)).ok() is .Some(raw) {
+                for gm in extract_git_module_folders(raw.view_of()) {
+                    let gmb: [u8] = gm
+                    stack.module_ignores.push(parse_gitignore(gmb, dir))
+                    added = true
+                }
+            }
+        }
+        if !cfg.no_scc_ignore && f.name == ".sccignore" {
+            join_walk_path_into(mut path_buf, dir, f.name)
+            if (try std.sys.Fs.read(path_buf)).ok() is .Some(raw) {
+                stack.custom_ignores.push(parse_gitignore(raw.view_of(), dir))
+                added = true
+            }
+        }
+    }
+    added
+}
+
+priv fn dir_entry_denied(cfg: Config, exclude_regexes: [CompiledRegex], joined: str, name: str) -> bool {
+    for deny in cfg.path_deny_list {
+        if is_suffix_dir(joined, deny) {
+            return true
+        }
+    }
+    exclude_regexes.len() > 0 && path_matches_any_regex(exclude_regexes, name)
+}
+
+// ============================================================================
+// Single-Threaded Fused Walk + Count (`--jobs 1`)
+// ============================================================================
+
+priv fn process_file_sequential(
+    reg: LanguageRegistry,
+    cfg: Config,
+    opts: SummaryOptions,
+    path: str,
+    name: str,
+    kind: std.sys.FileKind,
+    unique_paths: bool,
+    mut visited: Set<str>,
+    mut ws: WorkerState,
+) needs { std.sys.Fs } {
+    let outcome = detect_for_job_scratch(reg, cfg, path, name, mut ws.det_scratch)
+    if outcome is .None {
+        return
+    }
+    let .Some(sym_path) = check_entry_kind_and_size(cfg, path, kind) else {
+        return
+    }
+    if !unique_paths {
+        let key = if !sym_path.is_empty() { sym_path.clone() } else { path.clone() }
+        if !visited.insert(move key) {
+            return
+        }
+    }
+    if process_detected_file_common(reg, cfg, opts, path, name, sym_path, outcome, mut ws) is .Some(res) {
+        let (decoded_len, dup_key, keep_files) = res
+        if cfg.no_duplicates && ws.local_dup.check_and_add(decoded_len, dup_key) {
+            return
+        }
+        fold_counted_job(mut ws, keep_files)
+    }
+}
+
+priv fn walk_and_count_sequential(
+    reg: LanguageRegistry,
+    cfg: Config,
+    opts: SummaryOptions,
+    dir: str,
+    env_git_dir_set: bool,
+    exclude_regexes: [CompiledRegex],
+    unique_paths: bool,
+    mut stack: IgnoreStack,
+    mut visited: Set<str>,
+    mut path_buf: str,
+    mut ws: WorkerState,
+) needs { std.sys.Fs } {
+    let .Some(entries) = (try std.sys.Fs.list(dir)).ok() else {
+        return
+    }
+
+    let files: Vec<std.sys.DirEntry> = []
+    let dirs: Vec<std.sys.DirEntry> = []
+    let has_git_entry = false
+    let git_entry_is_dir = false
+    for ent in move entries {
+        if ent.name == ".git" {
+            has_git_entry = true
+            git_entry_is_dir = ent.kind is .Dir
+        }
+        if ent.kind is .Dir {
+            dirs.push(move ent)
+        } else {
+            files.push(move ent)
+        }
+    }
+
+    let gi_len = stack.gitignores.len()
+    let ig_len = stack.ignores.len()
+    let cu_len = stack.custom_ignores.len()
+    let mo_len = stack.module_ignores.len()
+    let _ = load_dir_ignores(
+        cfg,
+        dir,
+        env_git_dir_set,
+        has_git_entry,
+        git_entry_is_dir,
+        files.view_of(),
+        mut stack,
+        mut path_buf,
+    )
+
+    for f in files {
+        join_walk_path_into(mut path_buf, dir, f.name)
+        if ignore_stack_match(stack, path_buf, false) {
+            continue
+        }
+        if exclude_regexes.len() > 0 {
+            if path_matches_any_regex(exclude_regexes, f.name)
+                || path_matches_any_regex(exclude_regexes, path_buf)
+            {
+                continue
+            }
+        }
+        process_file_sequential(reg, cfg, opts, path_buf, f.name, f.kind, unique_paths, mut visited, mut ws)
+    }
+
+    for d in dirs {
+        let joined = join_walk_path(dir, d.name)
+        if ignore_stack_match(stack, joined, true) {
+            continue
+        }
+        if dir_entry_denied(cfg, exclude_regexes, joined, d.name) {
+            continue
+        }
+        walk_and_count_sequential(
+            reg,
+            cfg,
+            opts,
+            joined,
+            env_git_dir_set,
+            exclude_regexes,
+            unique_paths,
+            mut stack,
+            mut visited,
+            mut path_buf,
+            mut ws,
+        )
+    }
+
+    stack.gitignores.truncate(gi_len)
+    stack.ignores.truncate(ig_len)
+    stack.custom_ignores.truncate(cu_len)
+    stack.module_ignores.truncate(mo_len)
+}
+
+// ============================================================================
+// Parallel Fused Walk + Count (`PoolTasks` Work-Stealing Queue)
+// ============================================================================
+
+priv struct BatchFileEntry {
+    name: str
+    kind: std.sys.FileKind
+}
+
+priv enum WorkItem {
+    Dir {
+        root_idx: u64
+        dir: str
+        extra: IgnoreStack
+    }
+    FileBatch {
+        dir: str
+        entries: Vec<BatchFileEntry>
+    }
+    ExplicitFile {
+        path: str
+    }
+}
+
+priv struct DirWorkQueue {
+    items: Vec<WorkItem>
+    done: bool
+}
+
+priv fn process_file_parallel(
+    reg: LanguageRegistry,
+    cfg: Config,
+    opts: SummaryOptions,
+    path: str,
+    name: str,
+    kind: std.sys.FileKind,
+    unique_paths: bool,
+    visited_mu: std.sync.Mutex<Set<str>>,
+    dup_shards: ShardedDupIndex,
+    mut ws: WorkerState,
+) needs { std.sys.Fs } {
+    let outcome = detect_for_job_scratch(reg, cfg, path, name, mut ws.det_scratch)
+    if outcome is .None {
+        return
+    }
+    let .Some(sym_path) = check_entry_kind_and_size(cfg, path, kind) else {
+        return
+    }
+    if !unique_paths {
+        let key = if !sym_path.is_empty() { sym_path.clone() } else { path.clone() }
+        let inserted = visited_mu.with { mut v => v.insert(move key) }
+        if !inserted {
+            return
+        }
+    }
+    if process_detected_file_common(reg, cfg, opts, path, name, sym_path, outcome, mut ws) is .Some(res) {
+        let (decoded_len, dup_key, keep_files) = res
+        if cfg.no_duplicates {
+            // Worker-local pre-check catches same-worker duplicates with zero mutex traffic.
+            if ws.local_dup.check_and_add(decoded_len, dup_key) {
+                return
+            }
+            if dup_shards.check_and_add(decoded_len, dup_key) {
+                return
+            }
+        }
+        fold_counted_job(mut ws, keep_files)
+    }
+}
+
+priv fn push_work_items(
+    queue_mu: std.sync.Mutex<DirWorkQueue>,
+    sem: std.sync.Semaphore,
+    in_flight: std.sync.Atomic<u64>,
+    move new_items: Vec<WorkItem>,
+) {
+    let k = new_items.len()
+    if k == 0 {
+        return
+    }
+    let _ = in_flight.fetch_add(k, .AcqRel)
+    queue_mu.with { mut q =>
+        for item in move new_items {
+            q.items.push(move item)
+        }
+    }
+    sem.release(k)
+}
+
+/// Processes a single directory inside a parallel worker:
+/// 1) lists entries and loads local ignores into `extra`,
+/// 2) immediately enqueues child `Dir` tasks so idle workers expand subtrees in parallel,
+/// 3) filters files and either counts all inline (`<= 24`) or shards excess into `FileBatch`es.
+priv fn process_dir_task_parallel(
+    reg: LanguageRegistry,
+    cfg: Config,
+    opts: SummaryOptions,
+    env_git_dir_set: bool,
+    exclude_regexes: [CompiledRegex],
+    unique_paths: bool,
+    root_stacks: [IgnoreStack],
+    root_idx: u64,
+    dir: str,
+    move extra_in: IgnoreStack,
+    queue_mu: std.sync.Mutex<DirWorkQueue>,
+    sem: std.sync.Semaphore,
+    in_flight: std.sync.Atomic<u64>,
+    visited_mu: std.sync.Mutex<Set<str>>,
+    dup_shards: ShardedDupIndex,
+    mut path_buf: str,
+    mut ws: WorkerState,
+) needs { std.sys.Fs } {
+    let .Some(entries) = (try std.sys.Fs.list(dir)).ok() else {
+        return
+    }
+
+    let files: Vec<std.sys.DirEntry> = []
+    let dirs: Vec<std.sys.DirEntry> = []
+    let has_git_entry = false
+    let git_entry_is_dir = false
+    for ent in move entries {
+        if ent.name == ".git" {
+            has_git_entry = true
+            git_entry_is_dir = ent.kind is .Dir
+        }
+        if ent.kind is .Dir {
+            dirs.push(move ent)
+        } else {
+            files.push(move ent)
+        }
+    }
+
+    let extra = extra_in
+    let _ = load_dir_ignores(
+        cfg,
+        dir,
+        env_git_dir_set,
+        has_git_entry,
+        git_entry_is_dir,
+        files.view_of(),
+        mut extra,
+        mut path_buf,
+    )
+
+    let root_stack = root_stacks[root_idx]
+    let extra_empty = ignore_stack_is_empty(extra)
+
+    // Enqueue child directories BEFORE counting local files to maximize tree-walk parallelism.
+    if dirs.len() > 0 {
+        let child_items = Vec.with_capacity<WorkItem>(dirs.len())
+        for d in dirs {
+            let joined = join_walk_path(dir, d.name)
+            if ignore_stack_match_layered(root_stack, extra, joined, true) {
+                continue
+            }
+            if dir_entry_denied(cfg, exclude_regexes, joined, d.name) {
+                continue
+            }
+            let child_extra = if extra_empty { IgnoreStack.new() } else { extra.clone() }
+            child_items.push(WorkItem.Dir {
+                root_idx,
+                dir: joined,
+                extra: child_extra,
+            })
+        }
+        push_work_items(queue_mu, sem, in_flight, move child_items)
+    }
+
+    // Small directory fast path: count all files inline with zero batch allocation.
+    if files.len() <= INLINE_FILE_THRESHOLD {
+        for f in files {
+            join_walk_path_into(mut path_buf, dir, f.name)
+            if ignore_stack_match_layered(root_stack, extra, path_buf, false) {
+                continue
+            }
+            if exclude_regexes.len() > 0 {
+                if path_matches_any_regex(exclude_regexes, f.name)
+                    || path_matches_any_regex(exclude_regexes, path_buf)
+                {
+                    continue
+                }
+            }
+            process_file_parallel(
+                reg,
+                cfg,
+                opts,
+                path_buf,
+                f.name,
+                f.kind,
+                unique_paths,
+                visited_mu,
+                dup_shards,
+                mut ws,
+            )
+        }
+        return
+    }
+
+    // Large/flat directory: keep first batch inline, shard remaining files across workers.
+    let kept: Vec<BatchFileEntry> = []
+    for f in move files {
+        join_walk_path_into(mut path_buf, dir, f.name)
+        if ignore_stack_match_layered(root_stack, extra, path_buf, false) {
+            continue
+        }
+        if exclude_regexes.len() > 0 {
+            if path_matches_any_regex(exclude_regexes, f.name)
+                || path_matches_any_regex(exclude_regexes, path_buf)
+            {
+                continue
+            }
+        }
+        kept.push(BatchFileEntry { name: f.name, kind: f.kind })
+    }
+
+    let total_kept = kept.len()
+    if total_kept <= INLINE_FILE_THRESHOLD {
+        for item in kept {
+            join_walk_path_into(mut path_buf, dir, item.name)
+            process_file_parallel(
+                reg,
+                cfg,
+                opts,
+                path_buf,
+                item.name,
+                item.kind,
+                unique_paths,
+                visited_mu,
+                dup_shards,
+                mut ws,
+            )
+        }
+        return
+    }
+
+    // Shard kept[FILE_BATCH_SIZE..] into batches of FILE_BATCH_SIZE and push to queue first.
+    let batch_items: Vec<WorkItem> = []
+    let cur_batch = Vec.with_capacity<BatchFileEntry>(FILE_BATCH_SIZE)
+    let inline_entries = Vec.with_capacity<BatchFileEntry>(FILE_BATCH_SIZE)
+    let idx: u64 = 0
+    for item in move kept {
+        if idx < FILE_BATCH_SIZE {
+            inline_entries.push(move item)
+        } else {
+            cur_batch.push(move item)
+            if cur_batch.len() >= FILE_BATCH_SIZE {
+                batch_items.push(WorkItem.FileBatch {
+                    dir: dir.clone(),
+                    entries: cur_batch,
+                })
+                cur_batch = Vec.with_capacity<BatchFileEntry>(FILE_BATCH_SIZE)
+            }
+        }
+        idx += 1
+    }
+    if cur_batch.len() > 0 {
+        batch_items.push(WorkItem.FileBatch {
+            dir: dir.clone(),
+            entries: cur_batch,
+        })
+    }
+    push_work_items(queue_mu, sem, in_flight, move batch_items)
+
+    for item in inline_entries {
+        join_walk_path_into(mut path_buf, dir, item.name)
+        process_file_parallel(
+            reg,
+            cfg,
+            opts,
+            path_buf,
+            item.name,
+            item.kind,
+            unique_paths,
+            visited_mu,
+            dup_shards,
+            mut ws,
+        )
+    }
+}
+
+priv fn make_summary_options(cfg: Config) -> SummaryOptions {
+    let low_fmt = ascii_lower_str(cfg.format)
+    let keep_files = !cfg.format_multi.is_empty()
+        || cfg.by_file
+        || low_fmt == "csv-stream"
+        || low_fmt == "sql"
+        || low_fmt == "sql-insert"
+    let keep_line_length = cfg.max_mean
+    let weighted = (cfg.wide || low_fmt == "wide") && cfg.by_file
+    SummaryOptions {
+        keep_files,
+        keep_line_length,
+        weighted,
+        uloc_mode: cfg.uloc_mode,
+    }
+}
+
+priv fn finalize_summary_report(move totals: SummaryTotals, cfg: Config) -> RunSummary {
+    let report = totals.finalize(cfg)
+    if cfg.by_file {
+        for i in 0..report.languages.len() {
+            sort_summary_files(mut report.languages[i].files, cfg.sort_by, cfg.cognitive)
+        }
+    }
+    report
+}
+
+/// Runs fused directory walking + parallel file counting + aggregation for `cfg`.
+/// Keeps `--jobs 1` strictly single-threaded and preserves 100% `WalkError` / ignore / symlink parity.
+pub fn run_count_pipeline(
+    mut reg: LanguageRegistry,
+    cfg: Config,
+    env_git_dir: Option<str>,
+) -> RunSummary needs { std.sys.Fs, std.tasks.Tasks } fails { WalkError } {
+    // 1. Validate root arguments & expand globs (100% identical to `discover_files`).
+    let raw_inputs: Vec<str> = if cfg.dir_file_paths.len() == 0 {
+        ["."]
+    } else {
+        cfg.dir_file_paths.clone()
+    }
+
+    let all_paths: Vec<str> = []
+    if cfg.expand_globs {
+        for p in raw_inputs {
+            for m in expand_glob_single(p) {
+                all_paths.push(m.clone())
+            }
+        }
+    } else {
+        for p in raw_inputs {
+            all_paths.push(p.clone())
+        }
+    }
+
+    let dir_paths: Vec<str> = []
+    let file_paths: Vec<str> = []
+    for p in all_paths {
+        let fpath = clean_posix_path(p)
+        let st = try {
+            std.sys.Fs.stat(fpath)?
+        } catch {
+            std.sys.IoError { .. } => {
+                fail WalkError { message: "file or directory could not be read: $fpath" }
+            },
+        }
+        if st.kind is .Dir {
+            dir_paths.push(move fpath)
+        } else {
+            file_paths.push(move fpath)
+        }
+    }
+
+    let exclude_regexes: Vec<CompiledRegex> = []
+    for pat in cfg.exclude_patterns {
+        if (try compile_regex(pat)).ok() is .Some(re) {
+            exclude_regexes.push(move re)
+        }
+    }
+
+    let env_git_dir_set = false
+    let env_git_exclude: Option<Vec<u8>> = .None
+    if !cfg.no_gitignore {
+        if env_git_dir is .Some(gd) {
+            if !gd.is_empty() {
+                env_git_dir_set = true
+                let excl_path = join_walk_path(join_walk_path(gd, "info"), "exclude")
+                env_git_exclude = (try std.sys.Fs.read(excl_path)).ok()
+            }
+        }
+    }
+
+    // Precompile any remap targets once so workers can read them lock-free.
+    for rule in reg.remap_all {
+        ensure_feature(mut reg, rule.language)
+    }
+    for rule in reg.remap_unknown {
+        ensure_feature(mut reg, rule.language)
+    }
+
+    let unique_paths = dir_paths.len() == 1 && file_paths.len() == 0 && !cfg.include_symlinks
+    let opts = make_summary_options(cfg)
+
+    let avail = std.tasks.Tasks.width()
+    let workers = if cfg.jobs == 1 {
+        1u64
+    } else if cfg.jobs > 1 {
+        cfg.jobs
+    } else if avail > 0 {
+        avail
+    } else {
+        1u64
+    }
+
+    // 2. Strictly single-threaded fused walk + count when `workers <= 1` (or tiny explicit-file-only run).
+    if workers <= 1 || (dir_paths.len() == 0 && file_paths.len() <= 8) {
+        let ws = WorkerState.new(opts)
+        let seq_path_buf = std.text.with_capacity(256)
+        let visited = Set.new<str>()
+        for root in dir_paths {
+            let stack = IgnoreStack.new()
+            for ig_file in cfg.ignore_files {
+                if (try std.sys.Fs.read(ig_file)).ok() is .Some(raw) {
+                    stack.global_ignores.push(parse_gitignore(raw.view_of(), root))
+                }
+            }
+            if env_git_exclude is .Some(raw) {
+                stack.gitignores.push(parse_gitignore(raw.view_of(), root))
+            }
+            walk_and_count_sequential(
+                reg,
+                cfg,
+                opts,
+                root,
+                env_git_dir_set,
+                exclude_regexes.view_of(),
+                unique_paths,
+                mut stack,
+                mut visited,
+                mut seq_path_buf,
+                mut ws,
+            )
+        }
+        for fpath in file_paths {
+            let .Some(st) = (try std.sys.Fs.lstat(fpath)).ok() else {
+                continue
+            }
+            let fname = match std.path.file_name_view(fpath) {
+                .Some(n) => n.to_owned(),
+                .None => fpath.clone(),
+            }
+            process_file_sequential(reg, cfg, opts, fpath, fname, st.kind, unique_paths, mut visited, mut ws)
+        }
+        let totals = SummaryTotals.new(opts)
+        totals.merge(move ws.summary)
+        return finalize_summary_report(move totals, cfg)
+    }
+
+    // 3. Parallel fused walk + count: pre-expand top-level roots to seed `root_stacks` (zero cloning
+    //    of root `.gitignore` across subdirs) and wake all workers immediately at t = 0.
+    let root_stacks = Vec.with_capacity<IgnoreStack>(dir_paths.len())
+    let seed_items: Vec<WorkItem> = []
+    let seed_path_buf = std.text.with_capacity(256)
+
+    for root_idx in 0..dir_paths.len() {
+        let root = dir_paths[root_idx]
+        let stack = IgnoreStack.new()
+        for ig_file in cfg.ignore_files {
+            if (try std.sys.Fs.read(ig_file)).ok() is .Some(raw) {
+                stack.global_ignores.push(parse_gitignore(raw.view_of(), root))
+            }
+        }
+        if env_git_exclude is .Some(raw) {
+            stack.gitignores.push(parse_gitignore(raw.view_of(), root))
+        }
+
+        if (try std.sys.Fs.list(root)).ok() is .Some(entries) {
+            let files: Vec<std.sys.DirEntry> = []
+            let dirs: Vec<std.sys.DirEntry> = []
+            let has_git_entry = false
+            let git_entry_is_dir = false
+            for ent in move entries {
+                if ent.name == ".git" {
+                    has_git_entry = true
+                    git_entry_is_dir = ent.kind is .Dir
+                }
+                if ent.kind is .Dir {
+                    dirs.push(move ent)
+                } else {
+                    files.push(move ent)
+                }
+            }
+            let _ = load_dir_ignores(
+                cfg,
+                root,
+                env_git_dir_set,
+                has_git_entry,
+                git_entry_is_dir,
+                files.view_of(),
+                mut stack,
+                mut seed_path_buf,
+            )
+
+            // Queue top-level child directories (each starts with empty `extra`!).
+            for d in dirs {
+                let joined = join_walk_path(root, d.name)
+                if ignore_stack_match(stack, joined, true) {
+                    continue
+                }
+                if dir_entry_denied(cfg, exclude_regexes.view_of(), joined, d.name) {
+                    continue
+                }
+                seed_items.push(WorkItem.Dir {
+                    root_idx,
+                    dir: joined,
+                    extra: IgnoreStack.new(),
+                })
+            }
+
+            // Queue top-level files in batches of FILE_BATCH_SIZE.
+            let cur_batch = Vec.with_capacity<BatchFileEntry>(FILE_BATCH_SIZE)
+            for f in move files {
+                join_walk_path_into(mut seed_path_buf, root, f.name)
+                if ignore_stack_match(stack, seed_path_buf, false) {
+                    continue
+                }
+                if exclude_regexes.len() > 0 {
+                    if path_matches_any_regex(exclude_regexes.view_of(), f.name)
+                        || path_matches_any_regex(exclude_regexes.view_of(), seed_path_buf)
+                    {
+                        continue
+                    }
+                }
+                cur_batch.push(BatchFileEntry { name: f.name, kind: f.kind })
+                if cur_batch.len() >= FILE_BATCH_SIZE {
+                    seed_items.push(WorkItem.FileBatch {
+                        dir: root.clone(),
+                        entries: cur_batch,
+                    })
+                    cur_batch = Vec.with_capacity<BatchFileEntry>(FILE_BATCH_SIZE)
+                }
+            }
+            if cur_batch.len() > 0 {
+                seed_items.push(WorkItem.FileBatch {
+                    dir: root.clone(),
+                    entries: cur_batch,
+                })
+            }
+        }
+        root_stacks.push(move stack)
+    }
+
+    for fpath in file_paths {
+        seed_items.push(WorkItem.ExplicitFile { path: fpath.clone() })
+    }
+
+    let initial_count = seed_items.len()
+    if initial_count == 0 {
+        let empty_totals = SummaryTotals.new(opts)
+        return finalize_summary_report(move empty_totals, cfg)
+    }
+
+    // Check if there are any subdirectories; if there are only FileBatches/ExplicitFiles, cap workers.
+    let has_any_dir = for it in seed_items {
+        if it is .Dir { .. } {
+            break true
+        }
+    } else {
+        false
+    }
+    let active_workers = if !has_any_dir && initial_count < workers {
+        initial_count
+    } else {
+        workers
+    }
+
+    let queue_mu = std.sync.Mutex.new(DirWorkQueue {
+        items: seed_items,
+        done: false,
+    })
+    let sem = std.sync.Semaphore.new(initial_count)
+    let in_flight = std.sync.Atomic.new(initial_count)
+    let visited_mu = std.sync.Mutex.new(Set.new<str>())
+    let dup_shards = ShardedDupIndex.new()
+    let ex_slice = exclude_regexes.view_of()
+    let root_slice = root_stacks.view_of()
+
+    let partials = std.tasks.run_workers<SummaryTotals>(active_workers) { _wid =>
+        let ws = WorkerState.new(opts)
+        let path_buf = std.text.with_capacity(256)
+        loop () {
+            sem.acquire(1)
+            let maybe_item: Option<WorkItem> = queue_mu.with { mut q =>
+                if q.items.len() > 0 {
+                    (try q.items.pop()).ok()
+                } else {
+                    .None
+                }
+            }
+            match maybe_item {
+                .Some(item) => {
+                    match item {
+                        .Dir { root_idx, dir, extra } => {
+                            process_dir_task_parallel(
+                                reg,
+                                cfg,
+                                opts,
+                                env_git_dir_set,
+                                ex_slice,
+                                unique_paths,
+                                root_slice,
+                                root_idx,
+                                dir,
+                                move extra,
+                                queue_mu,
+                                sem,
+                                in_flight,
+                                visited_mu,
+                                dup_shards,
+                                mut path_buf,
+                                mut ws,
+                            )
+                        },
+                        .FileBatch { dir, entries } => {
+                            for ent in entries {
+                                join_walk_path_into(mut path_buf, dir, ent.name)
+                                process_file_parallel(
+                                    reg,
+                                    cfg,
+                                    opts,
+                                    path_buf,
+                                    ent.name,
+                                    ent.kind,
+                                    unique_paths,
+                                    visited_mu,
+                                    dup_shards,
+                                    mut ws,
+                                )
+                            }
+                        },
+                        .ExplicitFile { path } => {
+                            if (try std.sys.Fs.lstat(path)).ok() is .Some(st) {
+                                let fname = match std.path.file_name_view(path) {
+                                    .Some(n) => n.to_owned(),
+                                    .None => path.clone(),
+                                }
+                                process_file_parallel(
+                                    reg,
+                                    cfg,
+                                    opts,
+                                    path,
+                                    fname,
+                                    st.kind,
+                                    unique_paths,
+                                    visited_mu,
+                                    dup_shards,
+                                    mut ws,
+                                )
+                            }
+                        },
+                    }
+                    let prev = in_flight.fetch_sub(1, .AcqRel)
+                    if prev == 1 {
+                        queue_mu.with { mut q => q.done = true }
+                        sem.release(active_workers)
+                    }
+                },
+                .None => break,
+            }
+        }
+        ws.summary
+    }
+
+    let _ = std.sync.Mutex.into_inner(move queue_mu)
+    let _ = std.sync.Mutex.into_inner(move visited_mu)
+    release_sharded_dup(move dup_shards)
+
+    let merged = SummaryTotals.new(opts)
+    for part in move partials {
+        merged.merge(move part)
+    }
+    finalize_summary_report(move merged, cfg)
+}
+
+// ============================================================================
+// Legacy Two-Stage Helpers Kept for Unit Tests (`discover_files` + `process_walked_files`)
+// ============================================================================
+
+priv fn precompile_registry_for_walked(mut reg: LanguageRegistry, walked: [WalkedFile]) {
+    for wf in walked {
+        if wf.unsupported {
+            continue
+        }
+        for lang in wf.possible_languages {
+            if lang != SHEBANG_LANGUAGE && lang != UNKNOWN_LANGUAGE {
+                ensure_feature(mut reg, lang)
+            }
+        }
+    }
+    for rule in reg.remap_all {
+        ensure_feature(mut reg, rule.language)
+    }
+    for rule in reg.remap_unknown {
+        ensure_feature(mut reg, rule.language)
+    }
+}
+
+priv fn count_one_walked_file(
+    reg: LanguageRegistry,
+    cfg: Config,
+    wf: WalkedFile,
+    mut buf: std.bytes.Bytes,
+    mut utf16_buf: std.bytes.Bytes,
+    mut uloc_out: Vec<u64>,
+    mut count_scratch: CountScratch,
+    mut local_feats: Map<str, LanguageFeature>,
+    empty_feat: LanguageFeature,
+) -> Option<(FileJob, i64, [u8; 32], bool)> needs { std.sys.Fs } {
+    let read_path = if !wf.symlocation.is_empty() { wf.symlocation } else { wf.location }
+    buf.clear()
+    if (try std.sys.Fs.read_into(read_path, mut buf)).is_err() {
+        return .None
+    }
+    let raw = buf.view_of()
+    let disk_bytes = raw.len().to_i64()
+    let is_utf16 = decode_utf16_bom_into(raw, mut utf16_buf)
+    let content = if is_utf16 { utf16_buf.view_of() } else { raw }
+
+    let lang = determine_language_loaded(reg, "", wf.possible_languages.view_of(), content)
+    if apply_remap_all(reg, content) is .Some(remapped) {
+        lang = remapped
+    }
+    if lang == SHEBANG_LANGUAGE {
+        if apply_remap_unknown(reg, content) is .Some(remapped) {
+            lang = remapped
+        } else {
+            let cutoff = std.num.min(200u64, content.len())
+            let .Some(sb_lang) = detect_shebang(reg, content[..cutoff]) else {
+                return .None
+            }
+            lang = sb_lang
+        }
+    }
+
+    let job = FileJob {
+        language: lang.clone(),
+        possible_languages: wf.possible_languages.clone(),
+        filename: wf.filename.clone(),
+        extension: wf.extension.clone(),
+        location: wf.location.clone(),
+        symlocation: wf.symlocation.clone(),
+        bytes: disk_bytes,
+    }
+    uloc_out.clear()
+    run_count_with_feature_cache(
+        reg,
+        cfg,
+        lang,
+        wf.unsupported,
+        content,
+        mut job,
+        mut uloc_out,
+        mut count_scratch,
+        mut local_feats,
+        empty_feat,
+    )
+
+    let dup_key: [u8; 32] = if cfg.no_duplicates {
+        blake2b_256_file_key(job.language, content)
+    } else {
+        [0u8; 32]
+    }
+    let decoded_len = content.len().to_i64()
+
+    if cfg.ignore_minified && job.minified {
+        return .None
+    }
+    if cfg.ignore_generated && job.generated {
+        return .None
+    }
+    if cfg.no_large && job.lines >= cfg.large_line_count {
+        return .None
+    }
+    if job.binary {
+        return .None
+    }
+
+    .Some((move job, decoded_len, dup_key, cfg.no_duplicates))
+}
+
+priv fn process_walked_sequential(
+    reg: LanguageRegistry,
+    cfg: Config,
+    walked: [WalkedFile],
+    opts: SummaryOptions,
+) -> RunSummary needs { std.sys.Fs } {
+    let totals = SummaryTotals.new(opts)
+    let batch = SummaryTotals.new(opts)
+    let buf = std.bytes.Bytes.with_capacity(16384)
+    let utf16_buf = std.bytes.Bytes.new()
+    let uloc_out: Vec<u64> = []
+    let count_scratch = make_count_scratch()
+    let local_feats: Map<str, LanguageFeature> = Map.new()
+    let empty_feat = empty_language_feature()
+    let dup = DuplicateIndex.new()
+
+    for wf in walked {
+        if count_one_walked_file(
+            reg,
+            cfg,
+            wf,
+            mut buf,
+            mut utf16_buf,
+            mut uloc_out,
+            mut count_scratch,
+            mut local_feats,
+            empty_feat,
+        ) is .Some(res) {
+            let (job, decoded_len, dup_key, check_dup) = res
+            if check_dup && dup.check_and_add(decoded_len, dup_key) {
+                continue
+            }
+            batch.add_file(move job, uloc_out.view_of())
+        }
+    }
+
+    totals.merge(move batch)
+    finalize_summary_report(move totals, cfg)
+}
+
+priv fn process_walked_files(
+    mut reg: LanguageRegistry,
+    cfg: Config,
+    walked: [WalkedFile],
+) -> RunSummary needs { std.sys.Fs, std.tasks.Tasks } {
+    precompile_registry_for_walked(mut reg, walked)
+    let opts = make_summary_options(cfg)
+    let total_files = walked.len()
+
+    let avail = std.tasks.Tasks.width()
+    let target_workers = if cfg.jobs == 1 {
+        1u64
+    } else if cfg.jobs > 1 {
+        cfg.jobs
+    } else if avail > 0 {
+        avail
+    } else {
+        1u64
+    }
+    let workers = if target_workers > total_files { total_files } else { target_workers }
+
+    if workers <= 1 || total_files <= 8 {
+        return process_walked_sequential(reg, cfg, walked, opts)
+    }
+
+    let cursor = std.sync.Atomic.new(0u64)
+    let dup_shards = ShardedDupIndex.new()
+    let chunk_size: u64 = if total_files >= workers * 16 { 8 } else { 1 }
+
+    let partials = std.tasks.run_workers<SummaryTotals>(workers) { _wid =>
+        let local = SummaryTotals.new(opts)
+        let buf = std.bytes.Bytes.with_capacity(16384)
+        let utf16_buf = std.bytes.Bytes.new()
+        let uloc_out: Vec<u64> = []
+        let count_scratch = make_count_scratch()
+        let local_feats: Map<str, LanguageFeature> = Map.new()
+        let local_dup = DuplicateIndex.new()
+        let empty_feat = empty_language_feature()
+
+        loop () {
+            let start = cursor.fetch_add(chunk_size, .Relaxed)
+            if start >= total_files {
+                break
+            }
+            let end = std.num.min(start + chunk_size, total_files)
+            for idx in start..end {
+                if count_one_walked_file(
+                    reg,
+                    cfg,
+                    walked[idx],
+                    mut buf,
+                    mut utf16_buf,
+                    mut uloc_out,
+                    mut count_scratch,
+                    mut local_feats,
+                    empty_feat,
+                ) is .Some(res) {
+                    let (job, decoded_len, dup_key, check_dup) = res
+                    if check_dup {
+                        if local_dup.check_and_add(decoded_len, dup_key) {
+                            continue
+                        }
+                        if dup_shards.check_and_add(decoded_len, dup_key) {
+                            continue
+                        }
+                    }
+                    local.add_file(move job, uloc_out.view_of())
+                }
+            }
+        }
+        local
+    }
+    release_sharded_dup(move dup_shards)
+
+    let merged = SummaryTotals.new(opts)
+    for part in move partials {
+        merged.merge(move part)
+    }
+    finalize_summary_report(move merged, cfg)
+}
+
+/// Single-threaded convenience helper for tests without `PoolTasks`.
+priv fn count_path_with_config(
+    mut reg: LanguageRegistry,
+    cfg: Config,
+    root: str,
+) -> (u64, u64) needs { std.sys.Fs } fails { WalkError } {
+    let run_cfg = cfg.clone()
+    run_cfg.dir_file_paths = [root.clone()]
+    run_cfg.jobs = 1
+    let walked = discover_files(reg, run_cfg, .None)?
+    precompile_registry_for_walked(mut reg, walked.view_of())
+    let summary = process_walked_sequential(reg, run_cfg, walked.view_of(), make_summary_options(run_cfg))
+    (summary.sum_files.to_u64(), summary.sum_lines.to_u64())
+}

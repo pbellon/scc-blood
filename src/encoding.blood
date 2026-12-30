@@ -1,0 +1,104 @@
+/// UTF-8 BOM detection and UTF-16 BE/LE BOM transcoding.
+/// Exact port of `ref/scc/processor/encoding.go`.
+namespace scc_blood
+
+const REPLACEMENT_CHAR: u32 = 0xFFFD
+
+/// Reports whether `content` opens with a UTF-8 BOM (`EF BB BF`).
+pub fn has_utf8_bom(content: [u8]) -> bool {
+    content.len() >= 3 && content[0] == 0xEF && content[1] == 0xBB && content[2] == 0xBF
+}
+
+/// Returns `3` when `content` starts with a UTF-8 BOM, `0` otherwise.
+pub fn utf8_bom_skip(content: [u8]) -> u64 {
+    if has_utf8_bom(content) { 3 } else { 0 }
+}
+
+/// Fast 2-to-4-byte check for a UTF-16 LE or UTF-16 BE BOM (excluding UTF-32 LE `FF FE 00 00`).
+priv fn has_utf16_bom(content: [u8]) -> bool {
+    if content.len() < 2 {
+        return false
+    }
+    if content[0] == 0xFF && content[1] == 0xFE {
+        if content.len() >= 4 && content[2] == 0 && content[3] == 0 {
+            return false
+        }
+        return true
+    }
+    content[0] == 0xFE && content[1] == 0xFF
+}
+
+priv fn read_utf16_unit(body: [u8], at: u64, big_endian: bool) -> u32 {
+    let b0 = body[at].to_u32()
+    let b1 = body[at + 1].to_u32()
+    if big_endian {
+        (b0 << 8) | b1
+    } else {
+        (b1 << 8) | b0
+    }
+}
+
+/// Transcodes `content` into `out` (clearing `out` first) when `content` opens with a
+/// UTF-16 LE or BE BOM, returning `true`. Leaves `out` untouched and returns `false`
+/// otherwise (including UTF-32 LE `FF FE 00 00` and UTF-16 without a BOM).
+///
+/// Matches `decodeUTF16BOM` in `ref/scc/processor/encoding.go`:
+/// - Lone surrogates become `U+FFFD`.
+/// - A trailing odd byte is dropped rather than emitted as `U+FFFD`.
+pub fn decode_utf16_bom_into(content: [u8], mut out: std.bytes.Bytes) -> bool {
+    if content.len() < 2 {
+        return false
+    }
+    let big_endian = if content[0] == 0xFF && content[1] == 0xFE {
+        if content.len() >= 4 && content[2] == 0 && content[3] == 0 {
+            return false
+        }
+        false
+    } else if content[0] == 0xFE && content[1] == 0xFF {
+        true
+    } else {
+        return false
+    }
+
+    let body = content[2..]
+    let body_len = body.len()
+    out.clear()
+    let need = (body_len / 2) + 8
+    out.reserve(need)
+
+    let i: u64 = 0
+    while i + 1 < body_len {
+        let u = read_utf16_unit(body, i, big_endian)
+        let scalar: u32 = if u >= 0xD800 && u <= 0xDFFF {
+            if u <= 0xDBFF && i + 3 < body_len {
+                let u2 = read_utf16_unit(body, i + 2, big_endian)
+                if u2 >= 0xDC00 && u2 <= 0xDFFF {
+                    i += 2
+                    0x10000 + ((u - 0xD800) << 10) + (u2 - 0xDC00)
+                } else {
+                    REPLACEMENT_CHAR
+                }
+            } else {
+                REPLACEMENT_CHAR
+            }
+        } else {
+            u
+        }
+        let _ = out.push_scalar(scalar)
+        i += 2
+    }
+    true
+}
+
+/// Convenience wrapper around `decode_utf16_bom_into` returning an owned `Vec<u8>`.
+priv fn decode_utf16_bom(content: [u8]) -> Option<Vec<u8>> {
+    if !has_utf16_bom(content) {
+        return .None
+    }
+    let out = std.bytes.Bytes.with_capacity((content.len() / 2) + 8)
+    if decode_utf16_bom_into(content, mut out) {
+        .Some(std.bytes.Bytes.into_vec(move out))
+    } else {
+        .None
+    }
+}

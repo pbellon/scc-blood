@@ -1,0 +1,78 @@
+[
+  {
+    "Name": "C++",
+    "Bytes": 441,
+    "CodeBytes": 0,
+    "Lines": 25,
+    "Code": 23,
+    "Comment": 1,
+    "Blank": 1,
+    "Complexity": 4,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "C++",
+        "PossibleLanguages": [
+          "C++"
+        ],
+        "Filename": "complexity.cpp",
+        "Extension": "cpp",
+        "Location": "ref/scc/examples/complexity/complexity.cpp",
+        "Symlocation": "",
+        "Bytes": 441,
+        "Lines": 25,
+        "Code": 23,
+        "Comment": 1,
+        "Blank": 1,
+        "Complexity": 4,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Java",
+    "Bytes": 73,
+    "CodeBytes": 0,
+    "Lines": 5,
+    "Code": 5,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 1,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Java",
+        "PossibleLanguages": [
+          "Java"
+        ],
+        "Filename": "complexity.java",
+        "Extension": "java",
+        "Location": "ref/scc/examples/complexity/complexity.java",
+        "Symlocation": "",
+        "Bytes": 73,
+        "Lines": 5,
+        "Code": 5,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 1,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  }
+]

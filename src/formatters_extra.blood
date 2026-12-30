@@ -1,0 +1,1072 @@
+/// JSON, JSON2, CSV, CSV-stream, CLOC-YAML, HTML, HTML-table, SQL, SQL-insert, OpenMetrics,
+/// and `--format-multi` formatters for `scc_blood`.
+/// Exact port of `ref/scc/processor/{formatters,formatters_json,formatters_csv,formatters_misc,formatters_sql}.go`.
+namespace scc_blood
+
+/// Error returned when `--format-multi` fails to write an output file.
+pub struct FormatWriteError {
+    message: str
+}
+
+// ============================================================================
+// JSON & JSON2 (`ref/scc/processor/formatters_json.go` & `structs.go`)
+// ============================================================================
+
+priv fn push_json_str(mut out: std.bytes.Bytes, s: str) {
+    out.push_byte('"')
+    let raw: [u8] = s
+    for b in raw {
+        if b == '"' {
+            out.push_str("\\\"")
+        } else if b == '\\' {
+            out.push_str("\\\\")
+        } else if b == '\n' {
+            out.push_str("\\n")
+        } else if b == '\r' {
+            out.push_str("\\r")
+        } else if b == '\t' {
+            out.push_str("\\t")
+        } else if b == 0x08u8 {
+            out.push_str("\\b")
+        } else if b == 0x0Cu8 {
+            out.push_str("\\f")
+        } else if b == '<' {
+            out.push_str("\\u003c")
+        } else if b == '>' {
+            out.push_str("\\u003e")
+        } else if b == '&' {
+            out.push_str("\\u0026")
+        } else if b < 0x20u8 {
+            out.push_str("\\u00")
+            out.push_hex(b.to_u64(), 2, .Lower)
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.push_byte('"')
+}
+
+priv fn push_json_f64(mut out: std.bytes.Bytes, v: f64) {
+    if v == 0.0 {
+        out.push_byte('0')
+        return
+    }
+    let tmp = ""
+    std.text.push_f64_shortest(mut tmp, v)
+    out.push_str(tmp)
+}
+
+priv fn push_json_bool(mut out: std.bytes.Bytes, b: bool) {
+    if b {
+        out.push_str("true")
+    } else {
+        out.push_str("false")
+    }
+}
+
+priv fn push_file_job_json(mut out: std.bytes.Bytes, f: FileJob, cognitive: bool) {
+    out.push_str("{\"Language\":")
+    push_json_str(mut out, f.language)
+    out.push_str(",\"PossibleLanguages\":[")
+    for i in 0..f.possible_languages.len() {
+        if i > 0 {
+            out.push_byte(',')
+        }
+        push_json_str(mut out, f.possible_languages[i])
+    }
+    out.push_str("],\"Filename\":")
+    push_json_str(mut out, f.filename)
+    out.push_str(",\"Extension\":")
+    push_json_str(mut out, f.extension)
+    out.push_str(",\"Location\":")
+    push_json_str(mut out, f.location)
+    out.push_str(",\"Symlocation\":")
+    push_json_str(mut out, f.symlocation)
+    out.push_str(",\"Bytes\":")
+    out.push_i64(f.bytes)
+    out.push_str(",\"Lines\":")
+    out.push_i64(f.lines)
+    out.push_str(",\"Code\":")
+    out.push_i64(f.code)
+    out.push_str(",\"Comment\":")
+    out.push_i64(f.comment)
+    out.push_str(",\"Blank\":")
+    out.push_i64(f.blank)
+    out.push_str(",\"Complexity\":")
+    out.push_i64(f.complexity)
+    if cognitive {
+        out.push_str(",\"Cognitive\":")
+        out.push_i64(f.cognitive)
+    }
+    out.push_str(",\"WeightedComplexity\":")
+    push_json_f64(mut out, f.weighted_complexity)
+    out.push_str(",\"Binary\":")
+    push_json_bool(mut out, f.binary)
+    out.push_str(",\"Minified\":")
+    push_json_bool(mut out, f.minified)
+    out.push_str(",\"Generated\":")
+    push_json_bool(mut out, f.generated)
+    out.push_str(",\"EndPoint\":")
+    out.push_u64(f.end_point)
+    out.push_str(",\"Uloc\":")
+    out.push_u64(f.uloc)
+    out.push_byte('}')
+}
+
+priv fn push_language_summary_json(mut out: std.bytes.Bytes, s: LanguageSummary, cfg: Config) {
+    out.push_str("{\"Name\":")
+    push_json_str(mut out, s.name)
+    out.push_str(",\"Bytes\":")
+    out.push_i64(s.bytes)
+    out.push_str(",\"CodeBytes\":")
+    out.push_i64(s.code_bytes)
+    out.push_str(",\"Lines\":")
+    out.push_i64(s.lines)
+    out.push_str(",\"Code\":")
+    out.push_i64(s.code)
+    out.push_str(",\"Comment\":")
+    out.push_i64(s.comment)
+    out.push_str(",\"Blank\":")
+    out.push_i64(s.blank)
+    out.push_str(",\"Complexity\":")
+    out.push_i64(s.complexity)
+    if cfg.cognitive {
+        out.push_str(",\"Cognitive\":")
+        out.push_i64(s.cognitive)
+    }
+    out.push_str(",\"Count\":")
+    out.push_i64(s.count)
+    out.push_str(",\"WeightedComplexity\":")
+    push_json_f64(mut out, s.weighted_complexity)
+    out.push_str(",\"Files\":[")
+    if cfg.by_file {
+        for i in 0..s.files.len() {
+            if i > 0 {
+                out.push_byte(',')
+            }
+            push_file_job_json(mut out, s.files[i], cfg.cognitive)
+        }
+    }
+    out.push_str("],\"LineLength\":")
+    if cfg.max_mean && s.line_length.len() > 0 {
+        out.push_byte('[')
+        for i in 0..s.line_length.len() {
+            if i > 0 {
+                out.push_byte(',')
+            }
+            out.push_u64(s.line_length[i])
+        }
+        out.push_byte(']')
+    } else {
+        out.push_str("null")
+    }
+    out.push_str(",\"ULOC\":")
+    out.push_u64(s.uloc)
+
+    if s.code_percent is .Some(v) {
+        out.push_str(",\"CodePercent\":")
+        push_json_f64(mut out, v)
+    }
+    if s.comment_percent is .Some(v) {
+        out.push_str(",\"CommentPercent\":")
+        push_json_f64(mut out, v)
+    }
+    if s.blank_percent is .Some(v) {
+        out.push_str(",\"BlankPercent\":")
+        push_json_f64(mut out, v)
+    }
+    if s.line_percent is .Some(v) {
+        out.push_str(",\"LinePercent\":")
+        push_json_f64(mut out, v)
+    }
+    if s.complexity_percent is .Some(v) {
+        out.push_str(",\"ComplexityPercent\":")
+        push_json_f64(mut out, v)
+    }
+    if s.byte_percent is .Some(v) {
+        out.push_str(",\"BytePercent\":")
+        push_json_f64(mut out, v)
+    }
+    if s.file_percent is .Some(v) {
+        out.push_str(",\"FilePercent\":")
+        push_json_f64(mut out, v)
+    }
+    out.push_byte('}')
+}
+
+priv fn push_language_summaries_array_json(mut out: std.bytes.Bytes, report: RunSummary, cfg: Config) {
+    out.push_byte('[')
+    for i in 0..report.languages.len() {
+        if i > 0 {
+            out.push_byte(',')
+        }
+        push_language_summary_json(mut out, report.languages[i], cfg)
+    }
+    out.push_byte(']')
+}
+
+/// Exact port of `toJSON` (`ref/scc/processor/formatters_json.go:40-55`).
+pub fn format_json(report: RunSummary, cfg: Config) -> str {
+    let out = std.bytes.Bytes.with_capacity(4096)
+    push_language_summaries_array_json(mut out, report, cfg)
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Exact port of `toJSON2` (`ref/scc/processor/formatters_json.go:74-116`).
+pub fn format_json2(report: RunSummary, cfg: Config) -> str {
+    let out = std.bytes.Bytes.with_capacity(4096)
+    let coco = compute_cocomo(report.sum_code, cfg)
+    out.push_str("{\"languageSummary\":")
+    push_language_summaries_array_json(mut out, report, cfg)
+    out.push_str(",\"estimatedCost\":")
+    push_json_f64(mut out, coco.cost)
+    out.push_str(",\"estimatedScheduleMonths\":")
+    push_json_f64(mut out, coco.schedule_months)
+    out.push_str(",\"estimatedPeople\":")
+    push_json_f64(mut out, coco.people)
+    if cfg.locomo {
+        let loco = compute_locomo(report.sum_code, report.sum_complexity, cfg)
+        out.push_str(",\"estimatedLLMCost\":")
+        push_json_f64(mut out, loco.cost)
+        out.push_str(",\"estimatedLLMInputTokens\":")
+        push_json_f64(mut out, loco.input_tokens)
+        out.push_str(",\"estimatedLLMOutputTokens\":")
+        push_json_f64(mut out, loco.output_tokens)
+        out.push_str(",\"estimatedLLMGenerationSeconds\":")
+        push_json_f64(mut out, loco.generation_seconds)
+        out.push_str(",\"estimatedLLMReviewHours\":")
+        push_json_f64(mut out, loco.review_hours)
+        out.push_str(",\"estimatedLLMPreset\":")
+        push_json_str(mut out, loco.preset)
+        out.push_str(",\"estimatedLLMAverageComplexityMultiplier\":")
+        push_json_f64(mut out, loco.average_complexity_mult)
+        out.push_str(",\"estimatedLLMCycles\":")
+        push_json_f64(mut out, loco.iteration_factor)
+    }
+    out.push_byte('}')
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+// ============================================================================
+// CSV & CSV-Stream (`ref/scc/processor/formatters_csv.go`)
+// ============================================================================
+
+priv fn csv_needs_quote(s: str) -> bool {
+    let raw: [u8] = s
+    for b in raw {
+        if b == ',' || b == '"' || b == '\r' || b == '\n' {
+            return true
+        }
+    }
+    false
+}
+
+priv fn push_csv_field(mut out: std.bytes.Bytes, s: str) {
+    if !csv_needs_quote(s) {
+        out.push_str(s)
+        return
+    }
+    out.push_byte('"')
+    let raw: [u8] = s
+    for b in raw {
+        if b == '"' {
+            out.push_str("\"\"")
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.push_byte('"')
+}
+
+priv fn push_csv_always_quoted(mut out: std.bytes.Bytes, s: str) {
+    out.push_byte('"')
+    let raw: [u8] = s
+    for b in raw {
+        if b == '"' {
+            out.push_str("\"\"")
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.push_byte('"')
+}
+
+priv struct CsvFileRow {
+    language: str
+    location: str
+    filename: str
+    lines: i64
+    code: i64
+    comment: i64
+    blank: i64
+    complexity: i64
+    bytes: i64
+    uloc: u64
+    cognitive: i64
+}
+
+priv fn sort_csv_file_rows(mut rows: Vec<CsvFileRow>, sort_by: str, cognitive: bool) {
+    let key = ascii_lower_str(sort_by)
+    if key == "name" || key == "names" {
+        rows.sort_by { a, b => a.filename.cmp(b.filename) }
+    } else if key == "language" || key == "languages" || key == "lang" || key == "langs" {
+        rows.sort_by { a, b => a.language.cmp(b.language) }
+    } else if key == "line" || key == "lines" {
+        rows.sort_by { a, b => b.lines.cmp(a.lines) }
+    } else if key == "blank" || key == "blanks" {
+        rows.sort_by { a, b => b.blank.cmp(a.blank) }
+    } else if key == "code" || key == "codes" {
+        rows.sort_by { a, b => b.code.cmp(a.code) }
+    } else if key == "comment" || key == "comments" {
+        rows.sort_by { a, b => b.comment.cmp(a.comment) }
+    } else if key == "complexity" || key == "complexitys" {
+        rows.sort_by { a, b =>
+            let av = active_complexity(a.complexity, a.cognitive, cognitive)
+            let bv = active_complexity(b.complexity, b.cognitive, cognitive)
+            bv.cmp(av)
+        }
+    } else if key == "cognitive" || key == "cognitives" {
+        if cognitive {
+            rows.sort_by { a, b => b.cognitive.cmp(a.cognitive) }
+        } else {
+            rows.sort_by { a, b => a.filename.cmp(b.filename) }
+        }
+    } else if key == "byte" || key == "bytes" {
+        rows.sort_by { a, b => b.bytes.cmp(a.bytes) }
+    } else {
+        rows.sort_by { a, b => a.filename.cmp(b.filename) }
+    }
+}
+
+/// Exact port of `toCSV` (`ref/scc/processor/formatters_csv.go:16-190`).
+pub fn format_csv(report: RunSummary, cfg: Config) -> str {
+    let out = std.bytes.Bytes.with_capacity(2048)
+    if cfg.by_file {
+        let rows: Vec<CsvFileRow> = []
+        for lang in report.languages {
+            for f in lang.files {
+                rows.push(CsvFileRow {
+                    language: f.language.clone(),
+                    location: f.location.clone(),
+                    filename: f.filename.clone(),
+                    lines: f.lines,
+                    code: f.code,
+                    comment: f.comment,
+                    blank: f.blank,
+                    complexity: f.complexity,
+                    bytes: f.bytes,
+                    uloc: f.uloc,
+                    cognitive: f.cognitive,
+                })
+            }
+        }
+        sort_csv_file_rows(mut rows, cfg.sort_by, cfg.cognitive)
+        if cfg.cognitive {
+            out.push_str("Language,Provider,Filename,Lines,Code,Comments,Blanks,Complexity,Bytes,ULOC,Cognitive\n")
+        } else {
+            out.push_str("Language,Provider,Filename,Lines,Code,Comments,Blanks,Complexity,Bytes,ULOC\n")
+        }
+        for r in rows {
+            push_csv_field(mut out, r.language)
+            out.push_byte(',')
+            push_csv_field(mut out, r.location)
+            out.push_byte(',')
+            push_csv_field(mut out, r.filename)
+            out.push_byte(',')
+            out.push_i64(r.lines)
+            out.push_byte(',')
+            out.push_i64(r.code)
+            out.push_byte(',')
+            out.push_i64(r.comment)
+            out.push_byte(',')
+            out.push_i64(r.blank)
+            out.push_byte(',')
+            out.push_i64(r.complexity)
+            out.push_byte(',')
+            out.push_i64(r.bytes)
+            out.push_byte(',')
+            out.push_u64(r.uloc)
+            if cfg.cognitive {
+                out.push_byte(',')
+                out.push_i64(r.cognitive)
+            }
+            out.push_byte('\n')
+        }
+    } else {
+        if cfg.cognitive {
+            out.push_str("Language,Lines,Code,Comments,Blanks,Complexity,Bytes,Files,ULOC,Cognitive\n")
+        } else {
+            out.push_str("Language,Lines,Code,Comments,Blanks,Complexity,Bytes,Files,ULOC\n")
+        }
+        for s in report.languages {
+            push_csv_field(mut out, s.name)
+            out.push_byte(',')
+            out.push_i64(s.lines)
+            out.push_byte(',')
+            out.push_i64(s.code)
+            out.push_byte(',')
+            out.push_i64(s.comment)
+            out.push_byte(',')
+            out.push_i64(s.blank)
+            out.push_byte(',')
+            out.push_i64(s.complexity)
+            out.push_byte(',')
+            out.push_i64(s.bytes)
+            out.push_byte(',')
+            out.push_i64(s.count)
+            out.push_byte(',')
+            out.push_u64(s.uloc)
+            if cfg.cognitive {
+                out.push_byte(',')
+                out.push_i64(s.cognitive)
+            }
+            out.push_byte('\n')
+        }
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Exact port of `toCSVStream` (`ref/scc/processor/formatters_csv.go:195-240`).
+/// Note the exact lowercase `Uloc` header and unconditional double-quoting of Provider and Filename.
+pub fn format_csv_stream(report: RunSummary, cfg: Config) -> str {
+    let out = std.bytes.Bytes.with_capacity(2048)
+    if cfg.cognitive {
+        out.push_str("Language,Provider,Filename,Lines,Code,Comments,Blanks,Complexity,Bytes,Uloc,Cognitive\n")
+    } else {
+        out.push_str("Language,Provider,Filename,Lines,Code,Comments,Blanks,Complexity,Bytes,Uloc\n")
+    }
+    for lang in report.languages {
+        for f in lang.files {
+            out.push_str(f.language)
+            out.push_byte(',')
+            push_csv_always_quoted(mut out, f.location)
+            out.push_byte(',')
+            push_csv_always_quoted(mut out, f.filename)
+            out.push_byte(',')
+            out.push_i64(f.lines)
+            out.push_byte(',')
+            out.push_i64(f.code)
+            out.push_byte(',')
+            out.push_i64(f.comment)
+            out.push_byte(',')
+            out.push_i64(f.blank)
+            out.push_byte(',')
+            out.push_i64(f.complexity)
+            out.push_byte(',')
+            out.push_i64(f.bytes)
+            out.push_byte(',')
+            out.push_u64(f.uloc)
+            if cfg.cognitive {
+                out.push_byte(',')
+                out.push_i64(f.cognitive)
+            }
+            out.push_byte('\n')
+        }
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+// ============================================================================
+// CLOC-YAML (`ref/scc/processor/formatters_misc.go:133-202`)
+// ============================================================================
+
+priv fn yaml_needs_quote(s: str) -> bool {
+    let raw: [u8] = s
+    if raw.len() == 0 {
+        return true
+    }
+    let first = raw[0]
+    if first == ' ' || first == '-' || first == '?' || first == ':' || first == ','
+        || first == '[' || first == ']' || first == '{' || first == '}' || first == '#'
+        || first == '&' || first == '*' || first == '!' || first == '|' || first == '>'
+        || first == '\'' || first == '"' || first == '%' || first == '@' || first == '`'
+    {
+        return true
+    }
+    if raw[raw.len() - 1] == ' ' || raw[raw.len() - 1] == ':' {
+        return true
+    }
+    for i in 0..raw.len() {
+        let b = raw[i]
+        if b == '\n' || b == '\r' || b == '\t' {
+            return true
+        }
+        if b == ':' && i + 1 < raw.len() && raw[i + 1] == ' ' {
+            return true
+        }
+        if b == '#' && i > 0 && raw[i - 1] == ' ' {
+            return true
+        }
+    }
+    false
+}
+
+priv fn push_yaml_scalar(mut out: std.bytes.Bytes, s: str) {
+    if !yaml_needs_quote(s) {
+        out.push_str(s)
+        return
+    }
+    out.push_byte('"')
+    let raw: [u8] = s
+    for b in raw {
+        if b == '"' {
+            out.push_str("\\\"")
+        } else if b == '\\' {
+            out.push_str("\\\\")
+        } else if b == '\n' {
+            out.push_str("\\n")
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.push_byte('"')
+}
+
+priv fn push_yaml_rate(mut out: std.bytes.Bytes, count: i64, elapsed_s: f64) {
+    if elapsed_s <= 0.0 {
+        out.push_str(".inf")
+        return
+    }
+    let tmp = ""
+    std.text.push_f64_shortest(mut tmp, count.to_f64() / elapsed_s)
+    out.push_str(tmp)
+}
+
+/// Exact port of `toClocYAML` (`ref/scc/processor/formatters_misc.go:133-202`).
+pub fn format_cloc_yaml(report: RunSummary, ctx: FormatContext) -> str {
+    let out = std.bytes.Bytes.with_capacity(2048)
+    let es = ctx.elapsed_ms.to_f64() * 0.001
+    out.push_str("# https://github.com/boyter/scc/\nheader:\n  url: https://github.com/boyter/scc/\n  version: ")
+    out.push_str(SCC_VERSION)
+    out.push_str("\n  elapsed_seconds: ")
+    let es_str = ""
+    if es == 0.0 {
+        es_str = "0"
+    } else {
+        std.text.push_f64_shortest(mut es_str, es)
+    }
+    out.push_str(es_str)
+    out.push_str("\n  n_files: ")
+    out.push_i64(report.sum_files)
+    out.push_str("\n  n_lines: ")
+    out.push_i64(report.sum_lines)
+    out.push_str("\n  files_per_second: ")
+    push_yaml_rate(mut out, report.sum_files, es)
+    out.push_str("\n  lines_per_second: ")
+    push_yaml_rate(mut out, report.sum_lines, es)
+    out.push_byte('\n')
+
+    // Go `yaml.Marshal(map[string]languageSummaryCloc)` sorts keys alphabetically.
+    let order: Vec<u64> = Vec.with_capacity<u64>(report.languages.len())
+    for i in 0..report.languages.len() {
+        order.push(i)
+    }
+    order.sort_by { a, b => report.languages[a].name.cmp(report.languages[b].name) }
+
+    for idx in order {
+        let s = report.languages[idx]
+        push_yaml_scalar(mut out, s.name)
+        out.push_str(":\n  name: ")
+        push_yaml_scalar(mut out, s.name)
+        out.push_str("\n  code: ")
+        out.push_i64(s.code)
+        out.push_str("\n  comment: ")
+        out.push_i64(s.comment)
+        out.push_str("\n  blank: ")
+        out.push_i64(s.blank)
+        out.push_str("\n  nFiles: ")
+        out.push_i64(s.count)
+        out.push_byte('\n')
+    }
+
+    out.push_str("SUM:\n  code: ")
+    out.push_i64(report.sum_code)
+    out.push_str("\n  comment: ")
+    out.push_i64(report.sum_comment)
+    out.push_str("\n  blank: ")
+    out.push_i64(report.sum_blank)
+    out.push_str("\n  nFiles: ")
+    out.push_i64(report.sum_files)
+    out.push_byte('\n')
+
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+// ============================================================================
+// HTML & HTML-Table (`ref/scc/processor/formatters_misc.go:252-402`)
+// ============================================================================
+
+priv fn push_html_escaped(mut out: std.bytes.Bytes, s: str) {
+    let raw: [u8] = s
+    for b in raw {
+        if b == '&' {
+            out.push_str("&amp;")
+        } else if b == '<' {
+            out.push_str("&lt;")
+        } else if b == '>' {
+            out.push_str("&gt;")
+        } else if b == '"' {
+            out.push_str("&#34;")
+        } else if b == '\'' {
+            out.push_str("&#39;")
+        } else {
+            out.push_byte(b)
+        }
+    }
+}
+
+priv fn push_newlines_as_br(mut out: std.bytes.Bytes, raw: [u8]) {
+    for b in raw {
+        if b == '\n' {
+            out.push_str("<br>")
+        } else {
+            out.push_byte(b)
+        }
+    }
+}
+
+/// Exact port of `toHtmlTable` (`ref/scc/processor/formatters_misc.go:258-402`).
+pub fn format_html_table(report: RunSummary, cfg: Config, ctx: FormatContext) -> str {
+    let out = std.bytes.Bytes.with_capacity(4096)
+    out.push_str("<table id=\"scc-table\">\n\t<thead><tr>\n\t\t<th>Language</th>\n\t\t<th>Files</th>\n\t\t<th>Lines</th>\n\t\t<th>Blank</th>\n\t\t<th>Comment</th>\n\t\t<th>Code</th>\n\t\t<th>Complexity</th>\n\t\t<th>Bytes</th>\n\t\t<th>Uloc</th>\n\t</tr></thead>\n\t<tbody>")
+
+    for r in report.languages {
+        out.push_str("<tr>\n\t\t<th>")
+        push_html_escaped(mut out, r.name)
+        out.push_str("</th>\n\t\t<th>")
+        out.push_i64(r.count)
+        out.push_str("</th>\n\t\t<th>")
+        out.push_i64(r.lines)
+        out.push_str("</th>\n\t\t<th>")
+        out.push_i64(r.blank)
+        out.push_str("</th>\n\t\t<th>")
+        out.push_i64(r.comment)
+        out.push_str("</th>\n\t\t<th>")
+        out.push_i64(r.code)
+        out.push_str("</th>\n\t\t<th>")
+        out.push_i64(r.complexity)
+        out.push_str("</th>\n\t\t<th>")
+        out.push_i64(r.bytes)
+        out.push_str("</th>\n\t\t<th>")
+        out.push_u64(r.uloc)
+        out.push_str("</th>\n\t</tr>")
+
+        if cfg.by_file {
+            for res in r.files {
+                out.push_str("<tr>\n\t\t<td>")
+                push_html_escaped(mut out, res.location)
+                out.push_str("</td>\n\t\t<td></td>\n\t\t<td>")
+                out.push_i64(res.lines)
+                out.push_str("</td>\n\t\t<td>")
+                out.push_i64(res.blank)
+                out.push_str("</td>\n\t\t<td>")
+                out.push_i64(res.comment)
+                out.push_str("</td>\n\t\t<td>")
+                out.push_i64(res.code)
+                out.push_str("</td>\n\t\t<td>")
+                out.push_i64(res.complexity)
+                out.push_str("</td>\n\t\t<td>")
+                out.push_i64(res.bytes)
+                out.push_str("</td>\n\t\t<td>")
+                out.push_u64(res.uloc)
+                out.push_str("</td>\n\t</tr>")
+            }
+        }
+    }
+
+    out.push_str("</tbody>\n\t<tfoot><tr>\n\t\t<th>Total</th>\n\t\t<th>")
+    out.push_i64(report.sum_files)
+    out.push_str("</th>\n\t\t<th>")
+    out.push_i64(report.sum_lines)
+    out.push_str("</th>\n\t\t<th>")
+    out.push_i64(report.sum_blank)
+    out.push_str("</th>\n\t\t<th>")
+    out.push_i64(report.sum_comment)
+    out.push_str("</th>\n\t\t<th>")
+    out.push_i64(report.sum_code)
+    out.push_str("</th>\n\t\t<th>")
+    out.push_i64(report.sum_complexity)
+    out.push_str("</th>\n\t\t<th>")
+    out.push_i64(report.sum_bytes)
+    out.push_str("</th>\n\t\t<th>")
+    out.push_u64(report.global_uloc)
+    out.push_str("</th>\n\t</tr>")
+
+    let has_cost = false
+    if !cfg.no_cocomo {
+        let sb = std.bytes.Bytes.with_capacity(256)
+        append_cocomo_lines(mut sb, report.sum_code, cfg, ctx.use_commas)
+        out.push_str("\n\t<tr>\n\t\t<th colspan=\"9\">")
+        push_newlines_as_br(mut out, sb.view_of())
+        out.push_str("</th>\n\t</tr>")
+        has_cost = true
+    }
+    if cfg.locomo {
+        let sb = std.bytes.Bytes.with_capacity(256)
+        append_locomo_lines(mut sb, report.sum_code, report.sum_complexity, cfg, ctx.use_commas)
+        out.push_str("\n\t<tr>\n\t\t<th colspan=\"9\">")
+        push_newlines_as_br(mut out, sb.view_of())
+        out.push_str("</th>\n\t</tr>")
+        has_cost = true
+    }
+    if has_cost {
+        out.push_str("</tfoot>\n\t</table>")
+    } else {
+        out.push_str("</tfoot></table>")
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Exact port of `toHtml` (`ref/scc/processor/formatters_misc.go:252-256`).
+pub fn format_html(report: RunSummary, cfg: Config, ctx: FormatContext) -> str {
+    let tbl = format_html_table(report, cfg, ctx)
+    "<html lang=\"en\"><head><meta charset=\"utf-8\" /><title>scc html output</title><style>table { border-collapse: collapse; }td, th { border: 1px solid #999; padding: 0.5rem; text-align: left;}</style></head><body>$tbl</body></html>\n"
+}
+
+// ============================================================================
+// SQL & SQL-Insert (`ref/scc/processor/formatters_sql.go`)
+// ============================================================================
+
+priv fn push_sql_escaped(mut out: std.bytes.Bytes, s: str) {
+    let raw: [u8] = s
+    for b in raw {
+        if b == 0u8 {
+            continue
+        }
+        if b == '\'' {
+            out.push_str("''")
+        } else {
+            out.push_byte(b)
+        }
+    }
+}
+
+/// Exact port of `filepath.Split(loc)` returning dirname (keeping trailing `/`).
+priv fn sql_dir_prefix(loc: str) -> str {
+    let raw: [u8] = loc
+    if std.bytes.rfind_byte(raw, '/') is .Some(slash) {
+        std.text.from_utf8_lossy(raw[..(slash + 1)])
+    } else {
+        ""
+    }
+}
+
+priv fn push_f64_6(mut out: std.bytes.Bytes, v: f64) {
+    let clean = if v == 0.0 { 0.0 } else { v }
+    out.push_str(std.text.fmt_f64_fixed_ties_even(clean, 6u64))
+}
+
+priv fn sql_project_name(cfg: Config, ctx: FormatContext) -> str {
+    if !cfg.sql_project.is_empty() {
+        return cfg.sql_project.clone()
+    }
+    let paths = if ctx.project_paths.len() > 0 { ctx.project_paths } else { cfg.dir_file_paths }
+    let out = std.bytes.Bytes.new()
+    for i in 0..paths.len() {
+        if i > 0 {
+            out.push_byte(',')
+        }
+        out.push_str(paths[i])
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Exact port of `toSqlInsert` (`ref/scc/processor/formatters_sql.go:13-87`).
+pub fn format_sql_insert(report: RunSummary, cfg: Config, ctx: FormatContext) -> str {
+    let out = std.bytes.Bytes.with_capacity(4096)
+    let proj = sql_project_name(cfg, ctx)
+    out.push_str("\nbegin transaction;")
+    let count: u64 = 0
+    for lang in report.languages {
+        for res in lang.files {
+            count += 1
+            let dir = sql_dir_prefix(res.location)
+            out.push_str("\ninsert into t values('")
+            push_sql_escaped(mut out, proj)
+            out.push_str("', '")
+            push_sql_escaped(mut out, res.language)
+            out.push_str("', '")
+            push_sql_escaped(mut out, res.location)
+            out.push_str("', '")
+            push_sql_escaped(mut out, dir)
+            out.push_str("', '")
+            push_sql_escaped(mut out, res.filename)
+            out.push_str("', ")
+            out.push_i64(res.bytes)
+            out.push_str(", ")
+            out.push_i64(res.blank)
+            out.push_str(", ")
+            out.push_i64(res.comment)
+            out.push_str(", ")
+            out.push_i64(res.code)
+            out.push_str(", ")
+            out.push_i64(res.complexity)
+            out.push_str(", ")
+            out.push_u64(res.uloc)
+            if cfg.cognitive {
+                out.push_str(", ")
+                out.push_i64(res.cognitive)
+            }
+            out.push_str(");")
+            if count == 1000 {
+                out.push_str("\ncommit;\nbegin transaction;")
+                count = 0
+            }
+        }
+    }
+    out.push_str("\ncommit;")
+
+    let coco = compute_cocomo(report.sum_code, cfg)
+    let es = ctx.elapsed_ms.to_f64() * 0.001
+    out.push_str("\nbegin transaction;\ninsert into metadata values('")
+    out.push_str(ctx.timestamp_str)
+    out.push_str("', '")
+    push_sql_escaped(mut out, proj)
+    out.push_str("', ")
+    push_f64_6(mut out, es)
+    out.push_str(", ")
+    push_f64_6(mut out, coco.cost)
+    out.push_str(", ")
+    push_f64_6(mut out, coco.schedule_months)
+    out.push_str(", ")
+    push_f64_6(mut out, coco.people)
+    out.push_str(");\ncommit;")
+
+    if cfg.locomo {
+        let loco = compute_locomo(report.sum_code, report.sum_complexity, cfg)
+        out.push_str("\nbegin transaction;\ninsert into locomo_metadata values('")
+        out.push_str(ctx.timestamp_str)
+        out.push_str("', '")
+        push_sql_escaped(mut out, proj)
+        out.push_str("', ")
+        push_f64_6(mut out, loco.cost)
+        out.push_str(", ")
+        push_f64_6(mut out, loco.input_tokens)
+        out.push_str(", ")
+        push_f64_6(mut out, loco.output_tokens)
+        out.push_str(", ")
+        push_f64_6(mut out, loco.generation_seconds)
+        out.push_str(", ")
+        push_f64_6(mut out, loco.review_hours)
+        out.push_str(", '")
+        push_sql_escaped(mut out, loco.preset)
+        out.push_str("', ")
+        push_f64_6(mut out, loco.iteration_factor)
+        out.push_str(");\ncommit;")
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Exact port of `toSql` (`ref/scc/processor/formatters_sql.go:108-157`).
+pub fn format_sql(report: RunSummary, cfg: Config, ctx: FormatContext) -> str {
+    let out = std.bytes.Bytes.with_capacity(4096)
+    out.push_str("create table metadata (   -- github.com/boyter/scc v ")
+    out.push_str(SCC_VERSION)
+    out.push_str("\n             timestamp text,\n             Project   text,\n             elapsed_s real,\n             estimated_cost real,\n             estimated_schedule_months real,\n             estimated_people real);\ncreate table t        (\n             Project       text   ,\n             Language      text   ,\n             File          text   ,\n             File_dirname  text   ,\n             File_basename text   ,\n             nByte         integer,\n             nBlank        integer,\n             nComment      integer,\n             nCode         integer,\n             nComplexity   integer,\n             nUloc         integer    ")
+    if cfg.cognitive {
+        out.push_str(",\n             nCognitive    integer    ")
+    }
+    out.push_str("\n);")
+    if cfg.locomo {
+        out.push_str("\ncreate table locomo_metadata (\n             timestamp text,\n             Project   text,\n             estimated_llm_cost real,\n             estimated_llm_input_tokens real,\n             estimated_llm_output_tokens real,\n             estimated_llm_generation_seconds real,\n             estimated_llm_review_hours real,\n             estimated_llm_preset text,\n             estimated_llm_cycles real);")
+    }
+    out.push_str(format_sql_insert(report, cfg, ctx))
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+// ============================================================================
+// OpenMetrics (`ref/scc/processor/formatters_misc.go:13-97, 204-250`)
+// ============================================================================
+
+priv fn push_openmetrics_label(mut out: std.bytes.Bytes, s: str) {
+    let raw: [u8] = s
+    for b in raw {
+        if b == '\\' {
+            out.push_str("\\\\")
+        } else if b == '"' {
+            out.push_str("\\\"")
+        } else if b == '\n' {
+            out.push_str("\\n")
+        } else {
+            out.push_byte(b)
+        }
+    }
+}
+
+priv fn push_om_family(
+    mut out: std.bytes.Bytes,
+    report: RunSummary,
+    by_file: bool,
+    metric_idx: u8,
+    name: str,
+    meta: str,
+) {
+    out.push_str(meta)
+    if by_file {
+        if metric_idx == 0 {
+            return
+        }
+        for lang in report.languages {
+            for f in lang.files {
+                let v = if metric_idx == 1 {
+                    f.lines
+                } else if metric_idx == 2 {
+                    f.code
+                } else if metric_idx == 3 {
+                    f.comment
+                } else if metric_idx == 4 {
+                    f.blank
+                } else if metric_idx == 5 {
+                    f.complexity
+                } else {
+                    f.bytes
+                }
+                out.push_str("scc_")
+                out.push_str(name)
+                out.push_str("{language=\"")
+                push_openmetrics_label(mut out, f.language)
+                out.push_str("\",file=\"")
+                push_openmetrics_label(mut out, f.location)
+                out.push_str("\"} ")
+                out.push_i64(v)
+                out.push_byte('\n')
+            }
+        }
+    } else {
+        for s in report.languages {
+            let v = if metric_idx == 0 {
+                s.count
+            } else if metric_idx == 1 {
+                s.lines
+            } else if metric_idx == 2 {
+                s.code
+            } else if metric_idx == 3 {
+                s.comment
+            } else if metric_idx == 4 {
+                s.blank
+            } else if metric_idx == 5 {
+                s.complexity
+            } else {
+                s.bytes
+            }
+            out.push_str("scc_")
+            out.push_str(name)
+            out.push_str("{language=\"")
+            push_openmetrics_label(mut out, s.name)
+            out.push_str("\"} ")
+            out.push_i64(v)
+            out.push_byte('\n')
+        }
+    }
+}
+
+/// Exact port of `toOpenMetrics` (`ref/scc/processor/formatters_misc.go:204-250`).
+pub fn format_openmetrics(report: RunSummary, cfg: Config) -> str {
+    let out = std.bytes.Bytes.with_capacity(2048)
+    push_om_family(mut out, report, cfg.by_file, 0, "files", "# TYPE scc_files gauge\n# HELP scc_files Number of sourcecode files.\n")
+    push_om_family(mut out, report, cfg.by_file, 1, "lines", "# TYPE scc_lines gauge\n# HELP scc_lines Number of lines.\n")
+    push_om_family(mut out, report, cfg.by_file, 2, "code", "# TYPE scc_code gauge\n# HELP scc_code Number of lines of actual code.\n")
+    push_om_family(mut out, report, cfg.by_file, 3, "comments", "# TYPE scc_comments gauge\n# HELP scc_comments Number of comments.\n")
+    push_om_family(mut out, report, cfg.by_file, 4, "blanks", "# TYPE scc_blanks gauge\n# HELP scc_blanks Number of blank lines.\n")
+    push_om_family(mut out, report, cfg.by_file, 5, "complexity", "# TYPE scc_complexity gauge\n# HELP scc_complexity Code complexity.\n")
+    push_om_family(mut out, report, cfg.by_file, 6, "bytes", "# TYPE scc_bytes gauge\n# UNIT scc_bytes bytes\n# HELP scc_bytes Size in bytes.\n")
+    out.push_str("# EOF\n")
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+// ============================================================================
+// Single-Format & `--format-multi` Dispatch (`ref/scc/processor/formatters.go:139-246`)
+// ============================================================================
+
+/// Formats `report` according to `fmt_name` (case-insensitive) and `cfg`.
+pub fn format_by_name(fmt_name: str, report: RunSummary, cfg: Config, ctx: FormatContext) -> str {
+    let low = ascii_lower_str(fmt_name)
+    if low == "wide" {
+        format_tabular_wide(report, cfg, ctx)
+    } else if low == "json" {
+        format_json(report, cfg)
+    } else if low == "json2" {
+        format_json2(report, cfg)
+    } else if low == "cloc-yaml" || low == "cloc-yml" {
+        format_cloc_yaml(report, ctx)
+    } else if low == "csv" {
+        format_csv(report, cfg)
+    } else if low == "csv-stream" {
+        format_csv_stream(report, cfg)
+    } else if low == "html" {
+        format_html(report, cfg, ctx)
+    } else if low == "html-table" {
+        format_html_table(report, cfg, ctx)
+    } else if low == "sql" {
+        format_sql(report, cfg, ctx)
+    } else if low == "sql-insert" {
+        format_sql_insert(report, cfg, ctx)
+    } else if low == "openmetrics" {
+        format_openmetrics(report, cfg)
+    } else {
+        format_tabular_short(report, cfg, ctx)
+    }
+}
+
+/// Formats `report` according to `cfg.format` / `cfg.wide` (or dispatches `--format-multi`).
+pub fn format_report(
+    report: RunSummary,
+    cfg: Config,
+    ctx: FormatContext,
+) -> str needs { std.sys.Fs } fails { FormatWriteError } {
+    if !cfg.format_multi.is_empty() {
+        return format_multi(report, cfg, ctx)?
+    }
+    if cfg.wide || ascii_lower_str(cfg.format) == "wide" {
+        return format_tabular_wide(report, cfg, ctx)
+    }
+    format_by_name(cfg.format, report, cfg, ctx)
+}
+
+/// Exact port of `fileSummarizeMulti` (`ref/scc/processor/formatters.go:175-246`).
+pub fn format_multi(
+    report: RunSummary,
+    cfg: Config,
+    ctx: FormatContext,
+) -> str needs { std.sys.Fs } fails { FormatWriteError } {
+    let out = std.bytes.Bytes.new()
+    let raw: [u8] = cfg.format_multi
+    let n = raw.len()
+    let pos: u64 = 0
+    while pos < n {
+        let comma = std.bytes.find_byte(raw, pos, n, ',')
+        let part = raw[pos..comma]
+        pos = if comma < n { comma + 1 } else { n }
+        let colon = std.bytes.find_byte(part, 0, part.len(), ':')
+        if colon < part.len() {
+            let fmt_name = std.text.from_utf8_lossy(part[..colon])
+            let target = std.text.from_utf8_lossy(part[(colon + 1)..])
+            let low_fmt = ascii_lower_str(fmt_name)
+            let val = format_by_name(low_fmt, report, cfg, ctx)
+            if low_fmt == "csv-stream" {
+                out.push_str(val)
+                continue
+            }
+            if target == "stdout" {
+                out.push_str(val)
+                out.push_byte('\n')
+            } else {
+                let vbytes: [u8] = val
+                let vec = Vec.with_capacity<u8>(vbytes.len())
+                for b in vbytes {
+                    vec.push(b)
+                }
+                try {
+                    std.sys.Fs.write(target, vec)?
+                } catch {
+                    std.sys.IoError { kind, .. } => {
+                        fail FormatWriteError {
+                            message: "$target unable to be written to for format $fmt_name: ${kind.message()}",
+                        }
+                    },
+                }
+            }
+        }
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}

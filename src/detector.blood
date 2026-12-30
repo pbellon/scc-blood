@@ -1,0 +1,937 @@
+/// Language detection, shebang extraction, heuristic & keyword disambiguation, and remapping.
+/// Exact port of `ref/scc/processor/{detector,detector_plan,file}.go` and `workers.go:1883-1915`.
+namespace scc_blood
+
+/// Result of path/name-stage language detection (`ref/scc/processor/file.go:59-63`).
+pub struct NameGuess {
+    languages: Vec<str>
+    extension: str
+    unsupported: bool
+}
+
+// ============================================================================
+// Extension & Filename Detection (`ref/scc/processor/{file,detector}.go`)
+// ============================================================================
+
+priv fn filepath_ext_start(raw: [u8]) -> Option<u64> {
+    let i = raw.len()
+    while i > 0 {
+        i -= 1
+        let b = raw[i]
+        if b == '/' {
+            return .None
+        }
+        if b == '.' {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+priv fn last_dot_index(raw: [u8]) -> Option<u64> {
+    let i = raw.len()
+    while i > 0 {
+        i -= 1
+        if raw[i] == '.' {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+/// Exact port of `getExtension` (`ref/scc/processor/file.go:32-50`):
+/// lowercases `name`, returns compound 2-part extension (e.g. `blade.php`, `d.ts`) when present,
+/// or `name` itself if there is no dot or the sole dot is at index 0.
+priv fn get_extension(name: str) -> str {
+    let low = ascii_lower_str(name)
+    let raw: [u8] = low
+    let .Some(ext_at) = filepath_ext_start(raw) else {
+        return low
+    }
+    if last_dot_index(raw) == .Some(0) {
+        return low
+    }
+    let prefix = raw[..ext_at]
+    let sub_start = match filepath_ext_start(prefix) {
+        .Some(sa) => sa,
+        .None => ext_at,
+    }
+    let combined = raw[sub_start..]
+    if combined.len() > 0 && combined[0] == '.' {
+        std.text.from_utf8_lossy(combined[1..])
+    } else {
+        std.text.from_utf8_lossy(combined)
+    }
+}
+
+priv fn count_dots(raw: [u8]) -> u64 {
+    let n: u64 = 0
+    for b in raw {
+        if b == '.' {
+            n += 1
+        }
+    }
+    n
+}
+
+/// Exact port of `DetectLanguage` (`ref/scc/processor/detector.go:19-55`).
+/// Note the `--include-ext` quirk: filename lookup and `#!` shebang fallback run ONLY when
+/// `allow_list_empty` is true (`len(AllowListExtensions) == 0`).
+priv fn detect_language(reg: LanguageRegistry, name: str, allow_list_empty: bool) -> (Vec<str>, str) {
+    let low = ascii_lower_str(name)
+    if allow_list_empty {
+        if reg.filename_to_lang.get_cloned(low) is .Some(lang) {
+            return ([lang], name.clone())
+        }
+        let raw: [u8] = name
+        let dots = count_dots(raw)
+        if dots == 0 || (raw.len() > 0 && raw[0] == '.' && dots == 1) {
+            return ([SHEBANG_LANGUAGE], name.clone())
+        }
+    }
+
+    if reg.ext_to_lang.get_cloned(low) is .Some(langs) {
+        return (langs, "")
+    }
+
+    let ext = get_extension(name)
+    if reg.ext_to_lang.get_cloned(ext) is .Some(langs) {
+        return (langs, ext)
+    }
+
+    let ext2 = get_extension(ext)
+    if reg.ext_to_lang.get_cloned(ext2) is .Some(langs) {
+        return (langs, ext2)
+    }
+
+    ([], ext2)
+}
+
+priv fn match_count_rule(rule: CompiledCountRule, path: str) -> bool {
+    let pb: [u8] = path
+    match rule.engine {
+        .Glob => glob_match(rule.pattern, pb),
+        .Regex => {
+            if rule.regex is .Some(re) {
+                regex_is_match(re, pb)
+            } else {
+                false
+            }
+        },
+    }
+}
+
+/// Reusable per-worker scratch buffers for zero-allocation path/extension language detection.
+priv struct DetectScratch {
+    low_buf: str
+    ext_buf: str
+    ext2_buf: str
+    single_lang: str
+    matched_ext: str
+}
+
+priv fn make_detect_scratch() -> DetectScratch {
+    DetectScratch {
+        low_buf: std.text.with_capacity(64),
+        ext_buf: std.text.with_capacity(32),
+        ext2_buf: std.text.with_capacity(32),
+        single_lang: std.text.with_capacity(32),
+        matched_ext: std.text.with_capacity(32),
+    }
+}
+
+@derive(Copy, Eq)
+priv enum DetectOutcome {
+    None
+    Single { unsupported: bool }
+    MultiExt
+}
+
+priv fn push_bytes_to_str(mut dst: str, raw: [u8]) {
+    let all_ascii = for b in raw {
+        if b >= 128u8 {
+            break false
+        }
+    } else {
+        true
+    }
+    if all_ascii {
+        for b in raw {
+            if b < 128u8 {
+                std.text.push_byte(mut dst, b)
+            }
+        }
+    } else {
+        std.text.push(mut dst, std.text.from_utf8_lossy(raw))
+    }
+}
+
+priv fn write_ascii_lower_into(mut dst: str, src: str) {
+    std.text.clear(mut dst)
+    let raw: [u8] = src
+    let all_ascii = for b in raw {
+        if b >= 128u8 {
+            break false
+        }
+    } else {
+        true
+    }
+    if all_ascii {
+        for b in raw {
+            let lb = ascii_lower_byte(b)
+            if lb < 128u8 {
+                std.text.push_byte(mut dst, lb)
+            }
+        }
+    } else {
+        std.text.push(mut dst, ascii_lower_str(src))
+    }
+}
+
+priv fn write_extension_from_lower_into(mut dst: str, low: str) {
+    std.text.clear(mut dst)
+    let raw: [u8] = low
+    let .Some(ext_at) = filepath_ext_start(raw) else {
+        std.text.push(mut dst, low)
+        return
+    }
+    if last_dot_index(raw) == .Some(0) {
+        std.text.push(mut dst, low)
+        return
+    }
+    let prefix = raw[..ext_at]
+    let sub_start = match filepath_ext_start(prefix) {
+        .Some(sa) => sa,
+        .None => ext_at,
+    }
+    let combined = raw[sub_start..]
+    if combined.len() > 0 && combined[0] == '.' {
+        push_bytes_to_str(mut dst, combined[1..])
+    } else {
+        push_bytes_to_str(mut dst, combined)
+    }
+}
+
+/// Zero-allocation version of `detect_for_job` + `!cfg.count_ignore` filtering.
+/// Populates `scratch.ext_buf` (extension), and either `scratch.single_lang` (for `.Single`)
+/// or `scratch.matched_ext` (key into `reg.ext_to_lang` for `.MultiExt`).
+priv fn detect_for_job_scratch(
+    reg: LanguageRegistry,
+    cfg: Config,
+    path: str,
+    name: str,
+    mut scratch: DetectScratch,
+) -> DetectOutcome {
+    let allow_empty = cfg.allow_list_extensions.len() == 0
+    write_ascii_lower_into(mut scratch.low_buf, name)
+    std.text.clear(mut scratch.ext_buf)
+    std.text.clear(mut scratch.single_lang)
+    std.text.clear(mut scratch.matched_ext)
+
+    let found_kind: u8 = 0 // 0=none, 1=single_lang, 2=multi in matched_ext
+    if allow_empty {
+        if reg.filename_to_lang.get_view(scratch.low_buf) is .Some(lang) {
+            std.text.push(mut scratch.single_lang, lang)
+            std.text.push(mut scratch.ext_buf, name)
+            found_kind = 1
+        } else {
+            let raw: [u8] = name
+            let dots = count_dots(raw)
+            if dots == 0 || (raw.len() > 0 && raw[0] == '.' && dots == 1) {
+                std.text.push(mut scratch.single_lang, SHEBANG_LANGUAGE)
+                std.text.push(mut scratch.ext_buf, name)
+                found_kind = 1
+            }
+        }
+    }
+
+    if found_kind == 0 {
+        if reg.ext_to_lang.get_view(scratch.low_buf) is .Some(langs) {
+            if langs.len() == 1 {
+                std.text.push(mut scratch.single_lang, langs[0])
+                found_kind = 1
+            } else if langs.len() > 1 {
+                std.text.push(mut scratch.matched_ext, scratch.low_buf)
+                found_kind = 2
+            }
+        } else {
+            write_extension_from_lower_into(mut scratch.ext_buf, scratch.low_buf)
+            if reg.ext_to_lang.get_view(scratch.ext_buf) is .Some(langs) {
+                if langs.len() == 1 {
+                    std.text.push(mut scratch.single_lang, langs[0])
+                    found_kind = 1
+                } else if langs.len() > 1 {
+                    std.text.push(mut scratch.matched_ext, scratch.ext_buf)
+                    found_kind = 2
+                }
+            } else {
+                write_extension_from_lower_into(mut scratch.ext2_buf, scratch.ext_buf)
+                std.text.clear(mut scratch.ext_buf)
+                std.text.push(mut scratch.ext_buf, scratch.ext2_buf)
+                if reg.ext_to_lang.get_view(scratch.ext_buf) is .Some(langs) {
+                    if langs.len() == 1 {
+                        std.text.push(mut scratch.single_lang, langs[0])
+                        found_kind = 1
+                    } else if langs.len() > 1 {
+                        std.text.push(mut scratch.matched_ext, scratch.ext_buf)
+                        found_kind = 2
+                    }
+                }
+            }
+        }
+    }
+
+    for rule in reg.count_rules {
+        if match_count_rule(rule, path) {
+            std.text.clear(mut scratch.single_lang)
+            std.text.push(mut scratch.single_lang, rule.name)
+            found_kind = 1
+            break
+        }
+    }
+
+    let unsupported = false
+    if found_kind == 0 {
+        if !cfg.count_unsupported {
+            return .None
+        }
+        std.text.clear(mut scratch.single_lang)
+        std.text.push(mut scratch.single_lang, UNKNOWN_LANGUAGE)
+        found_kind = 1
+        unsupported = true
+    }
+
+    if !allow_empty {
+        let allowed = false
+        for x in cfg.allow_list_extensions {
+            if ascii_eq_fold(x, scratch.ext_buf) {
+                allowed = true
+            }
+        }
+        if !allowed {
+            return .None
+        }
+    }
+
+    if cfg.exclude_list_extensions.len() > 0 {
+        for x in cfg.exclude_list_extensions {
+            if ascii_eq_fold(x, scratch.ext_buf) {
+                return .None
+            }
+        }
+    }
+
+    if cfg.exclude_filename.len() > 0 {
+        for x in cfg.exclude_filename {
+            if name.contains(x) {
+                return .None
+            }
+        }
+    }
+
+    if !cfg.count_ignore {
+        if found_kind == 1 {
+            if scratch.single_lang == "ignore" || scratch.single_lang == "gitignore" {
+                return .None
+            }
+        } else if reg.ext_to_lang.get_view(scratch.matched_ext) is .Some(langs) {
+            for l in langs {
+                if l == "ignore" || l == "gitignore" {
+                    return .None
+                }
+            }
+        }
+    }
+
+    if found_kind == 1 {
+        .Single { unsupported }
+    } else {
+        .MultiExt
+    }
+}
+
+/// Exact port of `detectForJob` (`ref/scc/processor/file.go:74-150`).
+/// Applies `detect_language`, `--count-as-pattern`, `--count-unsupported`, `--include-ext`,
+/// `--exclude-ext`, and `--exclude-file` in exact `ref/scc` order.
+priv fn detect_for_job(reg: LanguageRegistry, cfg: Config, path: str, name: str) -> Option<NameGuess> {
+    let allow_empty = cfg.allow_list_extensions.len() == 0
+    let (languages, extension) = detect_language(reg, name, allow_empty)
+
+    for rule in reg.count_rules {
+        if match_count_rule(rule, path) {
+            languages = [rule.name.clone()]
+            break
+        }
+    }
+
+    let unsupported = false
+    if languages.len() == 0 {
+        if !cfg.count_unsupported {
+            return .None
+        }
+        languages = [UNKNOWN_LANGUAGE]
+        unsupported = true
+    }
+
+    if !allow_empty {
+        let allowed = false
+        for x in cfg.allow_list_extensions {
+            if ascii_eq_fold(x, extension) {
+                allowed = true
+            }
+        }
+        if !allowed {
+            return .None
+        }
+    }
+
+    if cfg.exclude_list_extensions.len() > 0 {
+        for x in cfg.exclude_list_extensions {
+            if ascii_eq_fold(x, extension) {
+                return .None
+            }
+        }
+    }
+
+    if cfg.exclude_filename.len() > 0 {
+        for x in cfg.exclude_filename {
+            if name.contains(x) {
+                return .None
+            }
+        }
+    }
+
+    .Some(NameGuess { languages, extension, unsupported })
+}
+
+// ============================================================================
+// Shebang Detection (`ref/scc/processor/detector.go:63-137`)
+// ============================================================================
+
+priv fn is_ascii_space(b: u8) -> bool {
+    b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == 0x0Bu8 || b == 0x0Cu8
+}
+
+priv fn split_ascii_fields(raw: [u8]) -> Vec<str> {
+    let out: Vec<str> = []
+    let n = raw.len()
+    let i: u64 = 0
+    while i < n {
+        while i < n && is_ascii_space(raw[i]) {
+            i += 1
+        }
+        if i >= n {
+            break
+        }
+        let start = i
+        while i < n && !is_ascii_space(raw[i]) {
+            i += 1
+        }
+        out.push(std.text.from_utf8_lossy(raw[start..i]))
+    }
+    out
+}
+
+priv fn basename_after_slash(s: str) -> str {
+    let raw: [u8] = s
+    let i = raw.len()
+    while i > 0 {
+        i -= 1
+        if raw[i] == '/' {
+            return std.text.from_utf8_lossy(raw[(i + 1)..])
+        }
+    }
+    s.clone()
+}
+
+priv fn trim_right_version_chars(s: str) -> str {
+    let raw: [u8] = s
+    let end = raw.len()
+    while end > 0 {
+        let b = raw[end - 1]
+        if (b >= '0' && b <= '9') || b == '.' {
+            end -= 1
+        } else {
+            break
+        }
+    }
+    std.text.from_utf8_lossy(raw[..end])
+}
+
+/// Extracts the interpreter command from a shebang line (`ref/scc/processor/detector.go:94-137`).
+pub fn scan_for_shebang(content: [u8]) -> Option<str> {
+    let line = if bytes_has_prefix(content, b"#!") { content[2..] } else { content }
+    let fields = split_ascii_fields(line)
+    if fields.len() == 0 {
+        return .None
+    }
+    let interp = basename_after_slash(fields[0])
+    if interp != "env" {
+        return .Some(interp)
+    }
+    let i: u64 = 1
+    while i < fields.len() {
+        let arg = fields[i]
+        let ab: [u8] = arg
+        if arg == "--" || (ab.len() > 0 && ab[0] == '-') {
+            if bytes_has_prefix(ab, b"-S") && ab.len() > 2 {
+                return .Some(basename_after_slash(std.text.from_utf8_lossy(ab[2..])))
+            }
+            if bytes_has_prefix(ab, b"--split-string=") {
+                return .Some(basename_after_slash(std.text.from_utf8_lossy(ab[15..])))
+            }
+            if arg == "-u" || arg == "-C" || arg == "--unset" || arg == "--chdir" || arg == "--argv0" {
+                i += 1
+            }
+            i += 1
+            continue
+        }
+        if arg.contains("=") {
+            i += 1
+            continue
+        }
+        return .Some(basename_after_slash(arg))
+    }
+    .None
+}
+
+/// Exact port of `DetectSheBang` (`ref/scc/processor/detector.go:63-92`).
+/// Exact shebang match beats version-trimmed fallback (`perl6` -> Raku, `python3.12` -> Python).
+pub fn detect_shebang(reg: LanguageRegistry, content: [u8]) -> Option<str> {
+    let skip = utf8_bom_skip(content)
+    let rest = content[skip..]
+    if !bytes_has_prefix(rest, b"#!") {
+        return .None
+    }
+    let line_end = rest.len()
+    for i in 0..rest.len() {
+        if rest[i] == '\n' {
+            line_end = i
+            break
+        }
+    }
+    let .Some(cmd) = scan_for_shebang(rest[..line_end]) else {
+        return .None
+    }
+
+    // Pass 1: exact match against ShebangLookup.
+    let exact_hit: Option<str> = .None
+    reg.shebang_to_lang.for_each { lang, toks =>
+        if exact_hit is .None && contains_str_in(toks.view_of(), cmd) {
+            exact_hit = .Some(lang.clone())
+        }
+    }
+    if exact_hit is .Some(lang) {
+        return .Some(lang)
+    }
+
+    // Pass 2: version-trimmed fallback (strips trailing [0-9.]).
+    let base = trim_right_version_chars(cmd)
+    if base.is_empty() {
+        return .None
+    }
+    let base_hit: Option<str> = .None
+    reg.shebang_to_lang.for_each { lang, toks =>
+        if base_hit is .None && contains_str_in(toks.view_of(), base) {
+            base_hit = .Some(lang.clone())
+        }
+    }
+    base_hit
+}
+
+// ============================================================================
+// Heuristic & Keyword Disambiguation (`detector.go:139-302` & `detector_plan.go`)
+// ============================================================================
+
+@inline(always)
+priv fn is_anchor_skip_byte(b: u8) -> bool {
+    b == ' ' || b == '\t' || b == '\r' || b == 0x0Cu8 || b == 0x0Bu8
+}
+
+priv fn heuristic_literals_anchorable(lits: [Vec<u8>]) -> bool {
+    if lits.len() == 0 {
+        return false
+    }
+    for lit in lits {
+        if lit.len() == 0 || is_anchor_skip_byte(lit[0]) {
+            return false
+        }
+    }
+    true
+}
+
+/// Evaluates a single compiled heuristic against `to_check` with exact `detector_plan.go`
+/// literal prefilter and anchored line-start semantics (`\v` excluded from both leads).
+priv fn heuristic_matches(h: CompiledHeuristic, to_check: [u8]) -> bool {
+    if h.anchored && h.anchored_re is .Some(anch_re) && heuristic_literals_anchorable(h.literals.view_of()) {
+        return match_anchored_line_walk(anch_re, h.anchored_tab_only, h.literals.view_of(), to_check)
+    }
+
+    if h.literals.len() > 0 {
+        let can_match = for lit in h.literals {
+            if lit.len() == 0 {
+                break true
+            }
+            if h.anchored && is_anchor_skip_byte(lit[0]) {
+                break true
+            }
+            if h.anchored {
+                if has_anchored_literal(lit.view_of(), to_check) {
+                    break true
+                }
+            } else if bytes_contains(to_check, lit.view_of()) {
+                break true
+            }
+        } else {
+            false
+        }
+        if !can_match {
+            return false
+        }
+    }
+    regex_is_match(h.re, to_check)
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn anchored_lead_ok(content: [u8], pos: u64, tab_only: bool) -> bool {
+    let k = pos
+    while k > 0 {
+        k -= 1
+        let b = content[k]
+        if b == '\n' {
+            return true
+        }
+        if tab_only {
+            if b != ' ' && b != '\t' {
+                return false
+            }
+        } else {
+            if b != ' ' && b != '\t' && b != '\r' && b != 0x0Cu8 {
+                return false
+            }
+        }
+    }
+    true
+}
+
+@overflow(wrap)
+priv fn match_anchored_line_walk(
+    anch_re: CompiledRegex,
+    tab_only: bool,
+    lits: [Vec<u8>],
+    content: [u8],
+) -> bool {
+    let clen = content.len()
+    for lit in lits {
+        let needle = lit.view_of()
+        if needle.len() == 0 {
+            continue
+        }
+        let pos: u64 = 0
+        while pos < clen {
+            let hit = std.bytes.find(content, pos, clen, needle)
+            if hit >= clen {
+                break
+            }
+            if anchored_lead_ok(content, hit, tab_only) && regex_is_match(anch_re, content[hit..]) {
+                return true
+            }
+            pos = hit + 1
+        }
+    }
+    false
+}
+
+@overflow(wrap)
+priv fn has_anchored_literal(lit: [u8], content: [u8]) -> bool {
+    if lit.len() == 0 {
+        return true
+    }
+    let clen = content.len()
+    let pos: u64 = 0
+    while pos < clen {
+        let hit = std.bytes.find(content, pos, clen, lit)
+        if hit >= clen {
+            return false
+        }
+        let k = hit
+        let ok = true
+        while k > 0 {
+            k -= 1
+            let b = content[k]
+            if b == '\n' {
+                break
+            }
+            if !is_anchor_skip_byte(b) {
+                ok = false
+                break
+            }
+        }
+        if ok {
+            return true
+        }
+        pos = hit + 1
+    }
+    false
+}
+
+priv fn is_better_guess(name: str, count: u64, best_name: str, best_count: u64) -> bool {
+    if count != best_count {
+        count > best_count
+    } else {
+        name < best_name
+    }
+}
+
+/// Read-only version of `determine_language` assuming all candidates in `possible_languages`
+/// have already been compiled via `ensure_feature` (used by lock-free parallel workers).
+priv fn determine_language_loaded(
+    reg: LanguageRegistry,
+    fallback_language: str,
+    possible_languages: [str],
+    content: [u8],
+) -> str {
+    if possible_languages.len() == 0 {
+        return fallback_language.clone()
+    }
+    if possible_languages.len() == 1 {
+        return possible_languages[0].clone()
+    }
+
+    let cutoff = std.num.min(20_000u64, content.len())
+    let to_check = content[..cutoff]
+
+    // Pass 1: regex heuristic disambiguation across candidates that define heuristics.
+    let has_best_h = false
+    let best_h_name: str = ""
+    let best_h_count: u64 = 0
+
+    for cand in possible_languages {
+        if reg.features.get_view(cand) is .Some(feat) {
+            if feat.heuristics.len() == 0 {
+                continue
+            }
+            let count: u64 = 0
+            for h in feat.heuristics {
+                if heuristic_matches(h, to_check) {
+                    count += 1
+                }
+            }
+            if !has_best_h || is_better_guess(cand, count, best_h_name, best_h_count) {
+                has_best_h = true
+                best_h_name = cand.clone()
+                best_h_count = count
+            }
+        }
+    }
+    if has_best_h && best_h_count > 0 {
+        return best_h_name
+    }
+
+    // Pass 2: keyword counting + primary fallback across candidates without heuristics.
+    let has_fallback = false
+    let best_kw_name: str = ""
+    let best_kw_count: u64 = 0
+    let primary: str = ""
+
+    for cand in possible_languages {
+        if reg.features.get_view(cand) is .Some(feat) {
+            if feat.heuristics.len() > 0 {
+                continue
+            }
+            if feat.keywords.len() == 0 && (primary.is_empty() || cand < primary) {
+                primary = cand.clone()
+            }
+            let count: u64 = 0
+            for kw in feat.keyword_bytes {
+                if bytes_contains(to_check, kw.view_of()) {
+                    count += 1
+                }
+            }
+            if !has_fallback || is_better_guess(cand, count, best_kw_name, best_kw_count) {
+                has_fallback = true
+                best_kw_name = cand.clone()
+                best_kw_count = count
+            }
+        }
+    }
+
+    if !has_fallback {
+        return fallback_language.clone()
+    }
+    if !primary.is_empty() && best_kw_count < 3 {
+        return primary
+    }
+    best_kw_name
+}
+
+/// Disambiguates multi-candidate `possible_languages` using `reg.features` or worker-local
+/// `local_hints` (compiling only heuristics + keywords without building any `Trie`).
+priv fn determine_language_with_cache(
+    reg: LanguageRegistry,
+    mut local_hints: Map<str, DetectorHint>,
+    fallback_language: str,
+    possible_languages: [str],
+    content: [u8],
+) -> str {
+    if possible_languages.len() == 0 {
+        return fallback_language.clone()
+    }
+    if possible_languages.len() == 1 {
+        return possible_languages[0].clone()
+    }
+
+    for cand in possible_languages {
+        if reg.features.get_view(cand) is .None && local_hints.get_view(cand) is .None {
+            if get_language_def(reg, cand) is .Some(def) {
+                let compiled = compile_detector_hint(def)
+                local_hints.insert(cand.clone(), move compiled)
+            }
+        }
+    }
+
+    let cutoff = std.num.min(20_000u64, content.len())
+    let to_check = content[..cutoff]
+
+    // Pass 1: regex heuristic disambiguation across candidates that define heuristics.
+    let has_best_h = false
+    let best_h_name: str = ""
+    let best_h_count: u64 = 0
+
+    for cand in possible_languages {
+        if reg.features.get_view(cand) is .Some(feat) {
+            if feat.heuristics.len() == 0 {
+                continue
+            }
+            let count: u64 = 0
+            for h in feat.heuristics {
+                if heuristic_matches(h, to_check) {
+                    count += 1
+                }
+            }
+            if !has_best_h || is_better_guess(cand, count, best_h_name, best_h_count) {
+                has_best_h = true
+                best_h_name = cand.clone()
+                best_h_count = count
+            }
+        } else if local_hints.get_view(cand) is .Some(hint) {
+            if hint.heuristics.len() == 0 {
+                continue
+            }
+            let count: u64 = 0
+            for h in hint.heuristics {
+                if heuristic_matches(h, to_check) {
+                    count += 1
+                }
+            }
+            if !has_best_h || is_better_guess(cand, count, best_h_name, best_h_count) {
+                has_best_h = true
+                best_h_name = cand.clone()
+                best_h_count = count
+            }
+        }
+    }
+    if has_best_h && best_h_count > 0 {
+        return best_h_name
+    }
+
+    // Pass 2: keyword counting + primary fallback across candidates without heuristics.
+    let has_fallback = false
+    let best_kw_name: str = ""
+    let best_kw_count: u64 = 0
+    let primary: str = ""
+
+    for cand in possible_languages {
+        if reg.features.get_view(cand) is .Some(feat) {
+            if feat.heuristics.len() > 0 {
+                continue
+            }
+            if feat.keywords.len() == 0 && (primary.is_empty() || cand < primary) {
+                primary = cand.clone()
+            }
+            let count: u64 = 0
+            for kw in feat.keyword_bytes {
+                if bytes_contains(to_check, kw.view_of()) {
+                    count += 1
+                }
+            }
+            if !has_fallback || is_better_guess(cand, count, best_kw_name, best_kw_count) {
+                has_fallback = true
+                best_kw_name = cand.clone()
+                best_kw_count = count
+            }
+        } else if local_hints.get_view(cand) is .Some(hint) {
+            if hint.heuristics.len() > 0 {
+                continue
+            }
+            if !hint.has_keywords && (primary.is_empty() || cand < primary) {
+                primary = cand.clone()
+            }
+            let count: u64 = 0
+            for kw in hint.keyword_bytes {
+                if bytes_contains(to_check, kw.view_of()) {
+                    count += 1
+                }
+            }
+            if !has_fallback || is_better_guess(cand, count, best_kw_name, best_kw_count) {
+                has_fallback = true
+                best_kw_name = cand.clone()
+                best_kw_count = count
+            }
+        }
+    }
+
+    if !has_fallback {
+        return fallback_language.clone()
+    }
+    if !primary.is_empty() && best_kw_count < 3 {
+        return primary
+    }
+    best_kw_name
+}
+
+/// Convenience wrapper that lazily ensures features then calls `determine_language_loaded`.
+priv fn determine_language(
+    mut reg: LanguageRegistry,
+    fallback_language: str,
+    possible_languages: [str],
+    content: [u8],
+) -> str {
+    if possible_languages.len() <= 1 {
+        return determine_language_loaded(reg, fallback_language, possible_languages, content)
+    }
+    for cand in possible_languages {
+        ensure_feature(mut reg, cand)
+    }
+    determine_language_loaded(reg, fallback_language, possible_languages, content)
+}
+
+// ============================================================================
+// Content Remapping (`ref/scc/processor/workers.go:1883-1915`)
+// ============================================================================
+
+priv fn apply_remap_list(rules: [RemapRule], content: [u8]) -> Option<str> {
+    if rules.len() == 0 {
+        return .None
+    }
+    let cutoff = std.num.min(1000u64, content.len())
+    let head = content[..cutoff]
+    let chosen: Option<str> = .None
+    for rule in rules {
+        if bytes_contains(head, rule.pattern.view_of()) {
+            chosen = .Some(rule.language.clone())
+        }
+    }
+    chosen
+}
+
+/// Applies `--remap-all` rules against `content[..min(1000, len)]`; last matching rule wins.
+pub fn apply_remap_all(reg: LanguageRegistry, content: [u8]) -> Option<str> {
+    apply_remap_list(reg.remap_all.view_of(), content)
+}
+
+/// Applies `--remap-unknown` rules against `content[..min(1000, len)]`; last matching rule wins.
+pub fn apply_remap_unknown(reg: LanguageRegistry, content: [u8]) -> Option<str> {
+    apply_remap_list(reg.remap_unknown.view_of(), content)
+}

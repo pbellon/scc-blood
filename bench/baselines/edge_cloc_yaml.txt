@@ -1,0 +1,116 @@
+# https://github.com/boyter/scc/
+header:
+  url: https://github.com/boyter/scc/
+  version: 4.2.0 (beta)
+  elapsed_seconds: <ELAPSED>
+  n_files: 43
+  n_lines: 320
+  files_per_second: <RATE>
+  lines_per_second: <RATE>
+BASH:
+  name: BASH
+  code: 4
+  comment: 2
+  blank: 1
+  nFiles: 1
+C:
+  name: C
+  code: 19
+  comment: 6
+  blank: 3
+  nFiles: 3
+C Header:
+  name: C Header
+  code: 5
+  comment: 0
+  blank: 0
+  nFiles: 1
+C#:
+  name: C#
+  code: 11
+  comment: 2
+  blank: 0
+  nFiles: 2
+C++:
+  name: C++
+  code: 9
+  comment: 1
+  blank: 0
+  nFiles: 1
+C++ Header:
+  name: C++ Header
+  code: 9
+  comment: 0
+  blank: 0
+  nFiles: 1
+Go:
+  name: Go
+  code: 32
+  comment: 6
+  blank: 6
+  nFiles: 6
+HTML:
+  name: HTML
+  code: 7
+  comment: 4
+  blank: 0
+  nFiles: 1
+Haskell:
+  name: Haskell
+  code: 10
+  comment: 5
+  blank: 2
+  nFiles: 1
+JavaScript:
+  name: JavaScript
+  code: 4
+  comment: 1
+  blank: 1
+  nFiles: 2
+Lua:
+  name: Lua
+  code: 12
+  comment: 7
+  blank: 0
+  nFiles: 1
+Nix:
+  name: Nix
+  code: 9
+  comment: 2
+  blank: 0
+  nFiles: 1
+Objective C:
+  name: Objective C
+  code: 5
+  comment: 0
+  blank: 0
+  nFiles: 1
+Python:
+  name: Python
+  code: 53
+  comment: 20
+  blank: 5
+  nFiles: 17
+Rust:
+  name: Rust
+  code: 18
+  comment: 9
+  blank: 1
+  nFiles: 1
+SQL:
+  name: SQL
+  code: 7
+  comment: 3
+  blank: 0
+  nFiles: 1
+Shell:
+  name: Shell
+  code: 12
+  comment: 4
+  blank: 3
+  nFiles: 2
+SUM:
+  code: 226
+  comment: 72
+  blank: 22
+  nFiles: 43

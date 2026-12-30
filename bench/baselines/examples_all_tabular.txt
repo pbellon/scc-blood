@@ -1,0 +1,198 @@
+───────────────────────────────────────────────────────────────────────────────
+Language            Files       Lines    Blanks  Comments       Code Complexity
+───────────────────────────────────────────────────────────────────────────────
+Java                   24       3,913       798       651      2,464        547
+JavaScript             14         237         4        34        199      2,990
+Python                 14         379        32        51        296         55
+CSS                     5          24         0        19          5          5
+SQL                     4           8         0         0          8          0
+TypeScript              4          34         4        11         19          2
+C#                      3         699        95       134        470         53
+C++                     3          38         2         3         33          4
+Go                      3          25         8         6         11          0
+Makefile                3           3         0         0          3          0
+Markdown                3           0         0         0          0          0
+PHP                     3          49        10         5         34          3
+Perl                    3          14         3         3          8          2
+Ruby                    3          69        13         5         51          4
+Rust                    3          74         8        23         43          4
+C                       2          54         9         1         44         11
+C Header                2         241         3        67        171         17
+Clipper                 2          56        12        19         25          0
+Cuda                    2          61        14         9         38          5
+IBM i CL                2           9         0         3          6          0
+JavaServer Pag…         2           1         0         0          1          0
+License                 2           1         0         0          1          0
+Plain Text              2           3         0         0          3          0
+RPGLE                   2          10         0         3          7          0
+YAML                    2         150        32         1        117          0
+ABNF                    1          20         4         0         16          8
+AL                      1          35         4         4         27          2
+AWK                     1          28         4         1         23          4
+Alchemist               1          20         0         0         20         55
+Algol 68                1          31         6         0         25         10
+Alloy                   1          50         6        40          4          0
+Amber                   1          50         5         1         44         10
+Apex                    1          48         6         9         33          9
+ArkTs                   1          64         3         3         58          1
+Arturo                  1         417        66        89        262         22
+Astro                   1          12         0         0         12          0
+BASH                    1           1         0         0          1          0
+Bean                    1          17         3         0         14          0
+Bicep                   1          50         8         5         37          5
+Bitbucket Pipe…         1          23         1         0         22          0
+Blueprint               1          12         2         5          5          0
+Blyx                    1          25         3         2         20          2
+Boo                     1           1         0         0          1          0
+Bosque                  1         179        32         8        139          1
+Bru                     1          20         3         0         17          0
+C Shell                 1           1         0         0          1          0
+C++ Header              1          39         6         1         32          8
+C3                      1          10         1         4          5          0
+CMake                   1          28         4         3         21          7
+COBOL                   1           7         0         2          5          0
+Cairo                   1          28         3         0         25          4
+Cangjie                 1          27         5         2         20          2
+Cap'n Proto             1          27         5         1         21          0
+Chapel                  1          14         0         2         12          0
+Circom                  1          34         4         7         23          7
+Clojure                 1           1         0         0          1          0
+CloudFormation…         1         407         0         0        407          3
+CloudFormation…         1         150        16         1        133         19
+Coq                     1         168        18         9        141          5
+Cypher                  1          28         6        12         10          9
+D2                      1          51         9         2         40          0
+DAML                    1          14         4         0         10          7
+DM                      1          21         2         7         12          4
+DOT                     1          12         0         5          7          0
+Docker ignore           1           3         0         1          2          0
+Dockerfile              1           1         0         0          1          0
+Elixir Template         1           6         1         0          5          0
+Elm                     1           6         1         0          5          1
+EmiT                    1          23         9         1         13          5
+Extensible Sty…         1           0         0         0          0          0
+F#                      1           3         0         0          3          1
+FSL                     1         151        36         1        114         33
+FXML                    1           9         1         0          8          0
+Faber                   1          14         3         2          9          2
+Factor                  1          23         4         1         18          4
+Flow9                   1          21         3         6         12          5
+Freemarker Tem…         1           0         0         0          0          0
+Futhark                 1          29         3        10         16          2
+G#                      1          36         3         0         33          9
+Gemfile                 1           1         0         0          1          0
+Gherkin Specif…         1           0         0         0          0          0
+Gleam                   1          17         2         0         15          6
+Go+                     1          37         4         2         31          8
+Godot Scene             1          24         7         0         17          0
+Goose                   1          58         5         6         47         10
+GraphQL                 1      61,602     9,958    36,963     14,681      1,533
+Gremlin                 1          31         4         9         18          2
+Gwion                   1          35         7         0         28          7
+HAML                    1          14         3         1         10          0
+HCL                     1         134        13        45         76          0
+Hare                    1          39         8         1         30          7
+Haskell                 1          51         8         0         43          2
+IBM i DDS               1           4         0         1          3          0
+IEC61131-3              1           6         0         0          6          0
+INI                     1          10         1         2          7          0
+JCL                     1          20         0         5         15          7
+JSON5                   1          13         0         2         11          0
+JSONC                   1           9         0         6          3          0
+Jsonnet                 1          40         6         5         29          3
+Korn Shell              1           1         0         0          1          0
+Kotlin                  1          51         8         4         39          8
+Koto                    1          17         4         0         13          4
+LALRPOP                 1          36         7         3         26          0
+LLVM IR                 1           5         0         1          4          0
+Liquid                  1          37         5        11         21          8
+LiveScript              1          52        21         9         22          7
+Lua                     1          15         2         1         12          4
+Luau                    1          16         2         1         13          4
+Luna                    1          23         5         1         17          0
+MATLAB                  1         471        55        67        349         54
+MLIR                    1          68        10         9         49          2
+Macromedia eXt…         1           0         0         0          0          0
+Metal                   1         401       233        45        123          1
+Mojo                    1          30         6         3         21          5
+Monkey C                1          74        12         0         62         12
+Moonbit                 1          16         0         3         13          4
+Move                    1          32         3         3         26          8
+Nature                  1          37        10         2         25          5
+Nushell                 1          22         2         2         18          3
+Objective C             1         896       150        66        680         57
+OpenQASM                1          89        10        21         58         14
+OpenTofu                1          31         7         6         18         23
+POML                    1          11         2         1          8          0
+Patch                   1          49         0         0         49          0
+Pkl                     1          39         7        21         11          0
+PostScript              1          18         1         2         15          4
+ProGuard                1          12         2         4          6          0
+Q#                      1          31         6         2         23          5
+Qt Translation…         1          22         0         0         22          0
+R                       1          12         3         1          8          4
+RAML                    1          48         1         1         46          0
+RON                     1          39         5         3         31          0
+RPG                     1           3         1         1          1          0
+Racket                  1         107        14         2         91         33
+Rakefile                1           1         0         0          1          0
+Rebol                   1         108         1         2        105         11
+Redscript               1          84         9        24         51         12
+Report Definit…         1           0         0         0          0          0
+Rich Text Form…         1          18         1         0         17          0
+Roc                     1          40         7         6         27         13
+SQLRPGLE                1           6         0         2          4          0
+Scala                   1          48         9         4         35          9
+Scallop                 1          24         4         6         14          5
+Seed7                   1          25         2         3         20          8
+Shell                   1           1         0         0          1          0
+Sieve                   1         192        14        14        164         47
+Slang                   1          15         2         5          8          0
+Slint                   1          72         5         2         65          9
+Smalltalk               1          81        21         3         57          0
+Snakemake               1          67        13        10         44          0
+Stan                    1         141         3        15        123          0
+Swift                   1          52        10         4         38          4
+Systemd                 1          15         2         2         11          0
+TOML                    1          40         9         3         28          0
+TOON                    1          65         0         0         65          0
+TTCN-3                  1          61         8        15         38          0
+Tact                    1          20         4         4         12          2
+Teal                    1          15         0         6          9          2
+Templ                   1           9         1         0          8          1
+Tera                    1           8         0         0          8          4
+Terraform               1          31         7         6         18         23
+Textile                 1           9         2         6          1          0
+Txtar                   1           6         1         0          5          0
+TypeSpec                1          19         4         0         15          0
+Typst                   1          16         4         3          9          0
+Up                      1          51         8        18         25          1
+V                       1          73         8        30         35          3
+Vala                    1          20         1         1         18          2
+Varnish Config…         1           0         0         0          0          0
+Verilog                 1          79         7        21         51          2
+Vim Script              1          20         3         2         15          1
+Web Services D…         1           1         0         0          1          0
+WebGPU Enhance…         1          20         3         5         12          1
+WebGPU Shading…         1          34         4         5         25          0
+Windows Resour…         1          51         6         6         39          0
+Wren                    1         188        26        37        125          8
+XHTML                   1          12         0         1         11          0
+XML Schema              1           1         0         0          1          0
+XMake                   1          38        11         2         25          5
+Yarn                    1          30         4         0         26          6
+Zen C                   1          28         3         1         24          4
+Zig                     1          13         1         0         12          2
+ZoKrates                1          16         2         5          9          2
+Zsh                     1           1         0         0          1          0
+jq                      1          26         2         1         23          9
+wenyan                  1          12         4         1          7          3
+───────────────────────────────────────────────────────────────────────────────
+Total                 273      75,606    12,206    38,920     24,480      6,021
+───────────────────────────────────────────────────────────────────────────────
+Estimated Cost to Develop (organic) $776,056
+Estimated Schedule Effort (organic) 12.49 months
+Estimated People Required (organic) 5.52
+───────────────────────────────────────────────────────────────────────────────
+Processed 2,575,013 bytes, 2.575 megabytes (SI)
+───────────────────────────────────────────────────────────────────────────────

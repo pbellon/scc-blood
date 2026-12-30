@@ -1,0 +1,62 @@
+[
+  {
+    "Name": "C Header",
+    "Bytes": 191,
+    "CodeBytes": 0,
+    "Lines": 2,
+    "Code": 2,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 2,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "C Header",
+        "PossibleLanguages": [
+          "Java"
+        ],
+        "Filename": "java.java",
+        "Extension": "java",
+        "Location": "ref/scc/examples/remap/java.java",
+        "Symlocation": "",
+        "Bytes": 94,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "C Header",
+        "PossibleLanguages": [
+          "#!"
+        ],
+        "Filename": "unknown",
+        "Extension": "unknown",
+        "Location": "ref/scc/examples/remap/unknown",
+        "Symlocation": "",
+        "Bytes": 97,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  }
+]

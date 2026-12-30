@@ -1,0 +1,1019 @@
+/// Pure-Blood `.gitignore` / `.ignore` / `.sccignore` / `.gitmodules` parser & matcher.
+/// Exact port of `ref/scc/vendor/github.com/boyter/gocodewalker/`:
+/// - `go-gitignore/{lexer,parser,pattern,gitignore}.go`
+/// - `go-gitignore/internal/fnmatch/fnmatch.go`
+/// - `gitmodule.go`, `ignore_match.go`, and `file.go:489-535` (worktree `gitdir:`/`commondir`)
+namespace scc_blood
+
+// ============================================================================
+// UTF-8 Rune-Aware `fnmatch` (`go-gitignore/internal/fnmatch/fnmatch.go`)
+// ============================================================================
+
+const FNM_MEMO_THRESHOLD: u64 = 1024
+
+/// Decodes one UTF-8 scalar from `s[off..]`, advancing by 1 byte with `0xFFFD` on invalid bytes
+/// (matching Go `utf8.DecodeRuneInString`).
+priv fn unpack_rune(s: [u8], off: u64) -> (u32, u64) {
+    let rem = s.len() - off
+    let b0 = s[off]
+    if b0 < 0x80u8 {
+        return (b0.to_u32(), off + 1)
+    }
+    if (b0 & 0xE0u8) == 0xC0u8 && rem >= 2 {
+        let b1 = s[off + 1]
+        if (b1 & 0xC0u8) == 0x80u8 {
+            let cp = ((b0 & 0x1Fu8).to_u32() << 6) | (b1 & 0x3Fu8).to_u32()
+            if cp >= 0x80u32 {
+                return (cp, off + 2)
+            }
+        }
+    } else if (b0 & 0xF0u8) == 0xE0u8 && rem >= 3 {
+        let b1 = s[off + 1]
+        let b2 = s[off + 2]
+        if (b1 & 0xC0u8) == 0x80u8 && (b2 & 0xC0u8) == 0x80u8 {
+            let cp = ((b0 & 0x0Fu8).to_u32() << 12)
+                | ((b1 & 0x3Fu8).to_u32() << 6)
+                | (b2 & 0x3Fu8).to_u32()
+            if cp >= 0x800u32 && !(cp >= 0xD800u32 && cp <= 0xDFFFu32) {
+                return (cp, off + 3)
+            }
+        }
+    } else if (b0 & 0xF8u8) == 0xF0u8 && rem >= 4 {
+        let b1 = s[off + 1]
+        let b2 = s[off + 2]
+        let b3 = s[off + 3]
+        if (b1 & 0xC0u8) == 0x80u8 && (b2 & 0xC0u8) == 0x80u8 && (b3 & 0xC0u8) == 0x80u8 {
+            let cp = ((b0 & 0x07u8).to_u32() << 18)
+                | ((b1 & 0x3Fu8).to_u32() << 12)
+                | ((b2 & 0x3Fu8).to_u32() << 6)
+                | (b3 & 0x3Fu8).to_u32()
+            if cp >= 0x10000u32 && cp <= 0x10FFFFu32 {
+                return (cp, off + 4)
+            }
+        }
+    }
+    (0xFFFDu32, off + 1)
+}
+
+priv struct FnMatchState {
+    steps: u64
+    memo_active: bool
+    failed: Set<u64>
+}
+
+priv fn fnm_rangematch(pat: [u8], pat_off: u64, ch: u32) -> (bool, u64) {
+    let p = pat_off
+    let plen = pat.len()
+    if p >= plen {
+        return (false, p)
+    }
+    let negate = false
+    if pat[p] == '^' || pat[p] == '!' {
+        negate = true
+        p += 1
+    }
+    let matched = false
+    while !matched && p + 1 < plen && pat[p] != ']' {
+        let (c, np) = unpack_rune(pat, p)
+        p = np
+        if c == '\\' {
+            if p + 1 < plen {
+                let (ec, np2) = unpack_rune(pat, p)
+                c = ec
+                p = np2
+            } else {
+                return (false, p)
+            }
+        }
+        if p + 1 < plen && pat[p] == '-' && pat[p + 1] != ']' {
+            p += 1
+            let (c2, np2) = unpack_rune(pat, p)
+            p = np2
+            if c2 == '\\' {
+                if p < plen {
+                    let (ec2, np3) = unpack_rune(pat, p)
+                    c2 = ec2
+                    p = np3
+                } else {
+                    return (false, p)
+                }
+            }
+            if c <= ch && ch <= c2 {
+                matched = true
+            }
+        } else if c == ch {
+            matched = true
+        }
+    }
+
+    let ok = false
+    while !ok && p < plen {
+        let (rc, np) = unpack_rune(pat, p)
+        p = np
+        if rc == '\\' && p < plen {
+            let (_, np2) = unpack_rune(pat, p)
+            p = np2
+        } else if rc == ']' {
+            ok = true
+        }
+    }
+    (ok && (matched != negate), p)
+}
+
+priv fn fnm_expand(
+    pat: [u8],
+    p_off: u64,
+    subj: [u8],
+    s_off: u64,
+    pathname: bool,
+    mut st: FnMatchState,
+) -> bool {
+    st.steps += 1
+    if !st.memo_active {
+        if st.steps < FNM_MEMO_THRESHOLD {
+            return fnm_match_rec(pat, p_off, subj, s_off, pathname, mut st)
+        }
+        st.memo_active = true
+    }
+    let key = (p_off << 32) | (s_off & 0xFFFFFFFFu64)
+    if st.failed.contains(key) {
+        return false
+    }
+    if fnm_match_rec(pat, p_off, subj, s_off, pathname, mut st) {
+        return true
+    }
+    let _ = st.failed.insert(key)
+    false
+}
+
+priv fn fnm_match_rec(
+    pat: [u8],
+    p_start: u64,
+    subj: [u8],
+    s_start: u64,
+    pathname: bool,
+    mut st: FnMatchState,
+) -> bool {
+    let p = p_start
+    let s = s_start
+    let plen = pat.len()
+    let slen = subj.len()
+
+    while p < plen {
+        let (c, np) = unpack_rune(pat, p)
+        p = np
+        if c == '?' {
+            if s >= slen {
+                return false
+            }
+            let (sc, ns) = unpack_rune(subj, s)
+            s = ns
+            if pathname && sc == '/' {
+                return false
+            }
+        } else if c == '*' {
+            while p < plen && pat[p] == '*' {
+                p += 1
+            }
+            if p >= plen {
+                if pathname {
+                    return std.bytes.find_byte(subj, s, slen, '/') == slen
+                }
+                return true
+            }
+            if pathname && pat[p] == '/' {
+                let slash = std.bytes.find_byte(subj, s, slen, '/')
+                if slash == slen {
+                    return false
+                }
+                s = slash + 1
+                p += 1
+                continue
+            }
+            let pos = s
+            while pos < slen {
+                if fnm_expand(pat, p, subj, pos, pathname, mut st) {
+                    return true
+                }
+                if pathname && subj[pos] == '/' {
+                    break
+                }
+                let (_, npos) = unpack_rune(subj, pos)
+                pos = npos
+            }
+            return false
+        } else if c == '[' {
+            if s >= slen {
+                return false
+            }
+            if pathname && subj[s] == '/' {
+                return false
+            }
+            let (sc, ns) = unpack_rune(subj, s)
+            s = ns
+            let (ok, np2) = fnm_rangematch(pat, p, sc)
+            if !ok {
+                return false
+            }
+            p = np2
+        } else {
+            let lit = c
+            if c == '\\' && p < plen {
+                let (ec, np2) = unpack_rune(pat, p)
+                lit = ec
+                p = np2
+            }
+            if s >= slen {
+                return false
+            }
+            let (sc, ns) = unpack_rune(subj, s)
+            s = ns
+            if sc != lit {
+                return false
+            }
+        }
+    }
+    s == slen
+}
+
+/// Exact port of `fnmatch.Match` (`go-gitignore/internal/fnmatch/fnmatch.go`).
+priv fn fnmatch_match(pat: [u8], subj: [u8], pathname: bool) -> bool {
+    let st = FnMatchState {
+        steps: 0,
+        memo_active: false,
+        failed: Set.new(),
+    }
+    fnm_match_rec(pat, 0, subj, 0, pathname, mut st)
+}
+
+// ============================================================================
+// `.gitignore` Lexer, Parser & Pattern Compiler (`go-gitignore/{lexer,parser,pattern}.go`)
+// ============================================================================
+
+const GI_TOK_NEGATION: u8 = 1
+const GI_TOK_SEPARATOR: u8 = 2
+const GI_TOK_ANY: u8 = 3
+const GI_TOK_WHITESPACE: u8 = 4
+const GI_TOK_PATTERN: u8 = 5
+
+priv struct GiToken {
+    kind: u8
+    text: Vec<u8>
+}
+
+@derive(Copy, Eq)
+priv enum GlobMatchType {
+    Complex
+    Exact
+    Suffix
+    Prefix
+    Contains
+    Any
+}
+
+@derive(Copy, Eq)
+priv enum IgnorePatternKind {
+    Name
+    Path
+    Any
+}
+
+priv struct AnySegment {
+    is_any: bool
+    word: Vec<u8>
+    match_type: GlobMatchType
+    literal: Vec<u8>
+}
+
+/// A single compiled `.gitignore` rule.
+pub struct IgnorePattern {
+    negated: bool
+    anchored: bool
+    dir_only: bool
+    kind: IgnorePatternKind
+    fnmatch_pat: Vec<u8>
+    match_type: GlobMatchType
+    literal: Vec<u8>
+    any_segments: Vec<AnySegment>
+}
+
+/// Parsed `.gitignore` / `.ignore` / `.sccignore` / `.gitmodules` rule list anchored at `base`.
+pub struct GitIgnoreFile {
+    base: str
+    patterns: Vec<IgnorePattern>
+}
+
+priv fn contains_glob_meta(b: [u8]) -> bool {
+    for c in b {
+        if c == '*' || c == '?' || c == '[' || c == '\\' {
+            return true
+        }
+    }
+    false
+}
+
+priv fn has_invalid_utf8_or_fffd(b: [u8]) -> bool {
+    let i: u64 = 0
+    while i < b.len() {
+        let (cp, next) = unpack_rune(b, i)
+        if cp == 0xFFFDu32 {
+            return true
+        }
+        i = next
+    }
+    false
+}
+
+priv fn clone_bytes_vec(b: [u8]) -> Vec<u8> {
+    let out = Vec.with_capacity<u8>(b.len())
+    for x in b {
+        out.push(x)
+    }
+    out
+}
+
+priv fn classify_glob_bytes(fn_pat: [u8]) -> (GlobMatchType, Vec<u8>) {
+    if has_invalid_utf8_or_fffd(fn_pat) {
+        return (.Complex, [])
+    }
+    if !contains_glob_meta(fn_pat) {
+        return (.Exact, clone_bytes_vec(fn_pat))
+    }
+    let n = fn_pat.len()
+    if n == 1 && fn_pat[0] == '*' {
+        return (.Any, [])
+    }
+    if fn_pat[0] == '*' && !contains_glob_meta(fn_pat[1..]) {
+        return (.Suffix, clone_bytes_vec(fn_pat[1..]))
+    }
+    if fn_pat[n - 1] == '*' && !contains_glob_meta(fn_pat[..(n - 1)]) {
+        return (.Prefix, clone_bytes_vec(fn_pat[..(n - 1)]))
+    }
+    if n > 2 && fn_pat[0] == '*' && fn_pat[n - 1] == '*' && !contains_glob_meta(fn_pat[1..(n - 1)]) {
+        return (.Contains, clone_bytes_vec(fn_pat[1..(n - 1)]))
+    }
+    (.Complex, [])
+}
+
+priv fn match_classified(mt: GlobMatchType, lit: [u8], word: [u8], target: [u8], pathname: bool) -> bool {
+    match mt {
+        .Exact => std.bytes.eq(target, lit),
+        .Suffix => bytes_ends_with_slice(target, lit),
+        .Prefix => bytes_has_prefix(target, lit),
+        .Contains => bytes_contains(target, lit),
+        .Any => true,
+        .Complex => fnmatch_match(word, target, pathname),
+    }
+}
+
+/// Lexes a single line from `content[start..]`, returning `(tokens, next_offset, valid)`.
+/// Exact parity with `go-gitignore/lexer.go` + `go-gitignore/parser.go`.
+priv fn lex_and_validate_line(content: [u8], start: u64) -> (Vec<GiToken>, u64, bool) {
+    let n = content.len()
+    let i = start
+    let tokens: Vec<GiToken> = []
+
+    if i >= n {
+        return (tokens, n, false)
+    }
+
+    // Check line-start `#` comment: skip to EOL (`\n` or `\r\n`, lone `\r` is error either way).
+    if content[i] == '#' {
+        while i < n && content[i] != '\n' {
+            i += 1
+        }
+        if i < n && content[i] == '\n' {
+            i += 1
+        }
+        return (tokens, i, false)
+    }
+
+    let valid = true
+    let at_col0 = true
+
+    while i < n {
+        let b = content[i]
+        if b == '\n' {
+            i += 1
+            break
+        }
+        if b == '\r' {
+            if i + 1 < n && content[i + 1] == '\n' {
+                i += 2
+                break
+            }
+            // Lone CR: parse error, skip remainder of line (`lexer.go:328-329`).
+            valid = false
+            while i < n && content[i] != '\n' {
+                i += 1
+            }
+            if i < n && content[i] == '\n' {
+                i += 1
+            }
+            return (tokens, i, false)
+        }
+        if b == ' ' || b == '\t' {
+            let ws = Vec.new<u8>()
+            while i < n && (content[i] == ' ' || content[i] == '\t') {
+                ws.push(content[i])
+                i += 1
+            }
+            tokens.push(GiToken { kind: GI_TOK_WHITESPACE, text: move ws })
+            at_col0 = false
+            continue
+        }
+        if b == '/' {
+            tokens.push(GiToken { kind: GI_TOK_SEPARATOR, text: [b] })
+            i += 1
+            at_col0 = false
+            continue
+        }
+        if b == '*' && i + 1 < n && content[i + 1] == '*' {
+            tokens.push(GiToken { kind: GI_TOK_ANY, text: ['*', '*'] })
+            i += 2
+            at_col0 = false
+            continue
+        }
+        if b == '!' && at_col0 {
+            tokens.push(GiToken { kind: GI_TOK_NEGATION, text: ['!'] })
+            i += 1
+            at_col0 = false
+            continue
+        }
+
+        // PATTERN token: consumes until unescaped space/tab/CR/LF/'/'/`**`/EOF.
+        let pat = Vec.new<u8>()
+        while i < n {
+            let c = content[i]
+            if c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '/' {
+                break
+            }
+            if c == '*' && i + 1 < n && content[i + 1] == '*' {
+                break
+            }
+            if c == '\\' {
+                pat.push('\\')
+                i += 1
+                if i < n && content[i] != '\r' && content[i] != '\n' {
+                    let (_, next_i) = unpack_rune(content, i)
+                    for k in i..next_i {
+                        pat.push(content[k])
+                    }
+                    i = next_i
+                }
+                continue
+            }
+            let (_, next_i) = unpack_rune(content, i)
+            for k in i..next_i {
+                pat.push(content[k])
+            }
+            i = next_i
+        }
+        tokens.push(GiToken { kind: GI_TOK_PATTERN, text: move pat })
+        at_col0 = false
+    }
+
+    if !valid || tokens.len() == 0 {
+        return (tokens, i, false)
+    }
+
+    // Validate grammar matching `go-gitignore/parser.go:147-381`:
+    //   line := [NEGATION] sequence
+    //   sequence := SEPARATOR after_sep | ANY after_any | (WHITESPACE|PATTERN) after_pat
+    //   after_sep := ANY after_any | (WHITESPACE|PATTERN) after_pat | SEPARATOR after_sep | END
+    //   after_any := SEPARATOR after_sep | WHITESPACE END | END
+    //   after_pat := SEPARATOR after_sep | (WHITESPACE|PATTERN) after_pat | END
+    let idx: u64 = 0
+    if tokens[idx].kind == GI_TOK_NEGATION {
+        idx += 1
+        if idx >= tokens.len() {
+            return (tokens, i, false)
+        }
+    }
+
+    // State: 0 = sequence start, 1 = after_sep, 2 = after_any, 3 = after_pat, 4 = expect_end
+    let state: u8 = 0
+    while idx < tokens.len() {
+        let tk = tokens[idx].kind
+        if state == 4 {
+            return (tokens, i, false)
+        }
+        if state == 0 || state == 1 {
+            if tk == GI_TOK_SEPARATOR {
+                state = 1
+            } else if tk == GI_TOK_ANY {
+                state = 2
+            } else if tk == GI_TOK_WHITESPACE || tk == GI_TOK_PATTERN {
+                state = 3
+            } else {
+                return (tokens, i, false)
+            }
+        } else if state == 2 {
+            if tk == GI_TOK_SEPARATOR {
+                state = 1
+            } else if tk == GI_TOK_WHITESPACE {
+                state = 4
+            } else {
+                return (tokens, i, false)
+            }
+        } else {
+            // state == 3 (after_pat)
+            if tk == GI_TOK_SEPARATOR {
+                state = 1
+            } else if tk == GI_TOK_WHITESPACE || tk == GI_TOK_PATTERN {
+                state = 3
+            } else {
+                return (tokens, i, false)
+            }
+        }
+        idx += 1
+    }
+
+    (tokens, i, true)
+}
+
+priv fn compile_gi_tokens(tokens: Vec<GiToken>) -> Option<IgnorePattern> {
+    if tokens.len() == 0 {
+        return .None
+    }
+    let start: u64 = 0
+    let end = tokens.len()
+
+    let negated = false
+    if tokens[start].kind == GI_TOK_NEGATION {
+        negated = true
+        start += 1
+    }
+
+    // Strip trailing unescaped whitespace tokens (`parser.go:196-206`).
+    if !negated {
+        while end > start && tokens[end - 1].kind == GI_TOK_WHITESPACE {
+            end -= 1
+        }
+    }
+    if start >= end {
+        return .None
+    }
+
+    let anchored = false
+    if tokens[start].kind == GI_TOK_SEPARATOR {
+        anchored = true
+        start += 1
+    }
+    let dir_only = false
+    if end > start && tokens[end - 1].kind == GI_TOK_SEPARATOR {
+        dir_only = true
+        end -= 1
+    }
+
+    // Build concatenated fnmatch expression and detect ANY / internal SEPARATOR.
+    let expr = Vec.new<u8>()
+    let has_any = false
+    let has_sep = false
+    for idx in start..end {
+        let tk = tokens[idx].kind
+        if tk == GI_TOK_ANY {
+            has_any = true
+        } else if tk == GI_TOK_SEPARATOR {
+            has_sep = true
+        }
+        for b in tokens[idx].text {
+            expr.push(b)
+        }
+    }
+
+    if has_any {
+        let segs: Vec<AnySegment> = []
+        let cur_word = Vec.new<u8>()
+        for idx in start..end {
+            let tk = tokens[idx].kind
+            if tk == GI_TOK_SEPARATOR {
+                if cur_word.len() > 0 {
+                    let (mt, lit) = classify_glob_bytes(cur_word.view_of())
+                    segs.push(AnySegment {
+                        is_any: false,
+                        word: cur_word,
+                        match_type: mt,
+                        literal: lit,
+                    })
+                    cur_word = Vec.new<u8>()
+                }
+            } else if tk == GI_TOK_ANY {
+                if cur_word.len() > 0 {
+                    let (mt, lit) = classify_glob_bytes(cur_word.view_of())
+                    segs.push(AnySegment {
+                        is_any: false,
+                        word: cur_word,
+                        match_type: mt,
+                        literal: lit,
+                    })
+                    cur_word = Vec.new<u8>()
+                }
+                segs.push(AnySegment {
+                    is_any: true,
+                    word: ['*', '*'],
+                    match_type: .Complex,
+                    literal: [],
+                })
+            } else {
+                for b in tokens[idx].text {
+                    cur_word.push(b)
+                }
+            }
+        }
+        if cur_word.len() > 0 {
+            let (mt, lit) = classify_glob_bytes(cur_word.view_of())
+            segs.push(AnySegment {
+                is_any: false,
+                word: cur_word,
+                match_type: mt,
+                literal: lit,
+            })
+        }
+        return .Some(IgnorePattern {
+            negated,
+            anchored,
+            dir_only,
+            kind: .Any,
+            fnmatch_pat: move expr,
+            match_type: .Complex,
+            literal: [],
+            any_segments: move segs,
+        })
+    }
+
+    if has_sep {
+        return .Some(IgnorePattern {
+            negated,
+            anchored,
+            dir_only,
+            kind: .Path,
+            fnmatch_pat: move expr,
+            match_type: .Complex,
+            literal: [],
+            any_segments: [],
+        })
+    }
+
+    let (mt, lit) = classify_glob_bytes(expr.view_of())
+    .Some(IgnorePattern {
+        negated,
+        anchored,
+        dir_only,
+        kind: .Name,
+        fnmatch_pat: move expr,
+        match_type: mt,
+        literal: lit,
+        any_segments: [],
+    })
+}
+
+priv fn trim_trailing_slash(p: str) -> str {
+    let raw: [u8] = p
+    let end = raw.len()
+    while end > 1 && raw[end - 1] == '/' {
+        end -= 1
+    }
+    std.text.from_utf8_lossy(raw[..end])
+}
+
+/// Parses `.gitignore`-syntax `content` anchored at directory `base`.
+pub fn parse_gitignore(content: [u8], base: str) -> GitIgnoreFile {
+    let patterns: Vec<IgnorePattern> = []
+    let pos: u64 = 0
+    while pos < content.len() {
+        let (toks, next_pos, ok) = lex_and_validate_line(content, pos)
+        pos = next_pos
+        if ok {
+            if compile_gi_tokens(toks) is .Some(pat) {
+                patterns.push(move pat)
+            }
+        }
+    }
+    GitIgnoreFile {
+        base: trim_trailing_slash(base),
+        patterns,
+    }
+}
+
+// ============================================================================
+// Pattern Matching (`go-gitignore/pattern.go` & `gitignore.go`)
+// ============================================================================
+
+priv fn match_any_from(path: [u8], off: u64, segs: [AnySegment], seg_idx: u64) -> bool {
+    let empty = off > path.len()
+    if seg_idx >= segs.len() {
+        return empty
+    }
+
+    let comp: [u8] = b""
+    let next_off = off
+    if !empty {
+        let slash = std.bytes.find_byte(path, off, path.len(), '/')
+        if slash < path.len() {
+            comp = path[off..slash]
+            next_off = slash + 1
+        } else {
+            comp = path[off..]
+            next_off = path.len() + 1
+        }
+    }
+
+    if segs[seg_idx].is_any {
+        if seg_idx + 1 == segs.len() {
+            // Trailing `**` requires at least one component inside the dir (`abc/**` does not match `abc`).
+            return !empty
+        }
+        if empty {
+            return match_any_from(path, off, segs, seg_idx + 1)
+        }
+        return match_any_from(path, off, segs, seg_idx + 1)
+            || match_any_from(path, next_off, segs, seg_idx)
+    }
+
+    if !empty
+        && match_classified(
+            segs[seg_idx].match_type,
+            segs[seg_idx].literal.view_of(),
+            segs[seg_idx].word.view_of(),
+            comp,
+            true,
+        )
+    {
+        return match_any_from(path, next_off, segs, seg_idx + 1)
+    }
+    false
+}
+
+priv fn match_pattern_rel(pat: IgnorePattern, rel: [u8], base: [u8], has_sep: bool, is_dir: bool) -> bool {
+    if pat.dir_only && !is_dir {
+        return false
+    }
+    match pat.kind {
+        .Name => {
+            let target = if pat.anchored {
+                if has_sep {
+                    return false
+                }
+                rel
+            } else {
+                base
+            }
+            match_classified(
+                pat.match_type,
+                pat.literal.view_of(),
+                pat.fnmatch_pat.view_of(),
+                target,
+                false,
+            )
+        },
+        .Path => fnmatch_match(pat.fnmatch_pat.view_of(), rel, true),
+        .Any => match_any_from(rel, 0, pat.any_segments.view_of(), 0),
+    }
+}
+
+/// Zero-allocation relative-byte matcher against `gi`.
+priv fn gitignore_match_rel_bytes(gi: GitIgnoreFile, rel: [u8], is_dir: bool) -> Option<bool> {
+    let has_sep = false
+    let base = rel
+    if std.bytes.rfind_byte(rel, '/') is .Some(slash) {
+        has_sep = true
+        base = rel[(slash + 1)..]
+    }
+    let i = gi.patterns.len()
+    while i > 0 {
+        i -= 1
+        if match_pattern_rel(gi.patterns[i], rel, base, has_sep, is_dir) {
+            return .Some(!gi.patterns[i].negated)
+        }
+    }
+    .None
+}
+
+/// Matches a relative path `rel_path` against `gi`.
+/// Returns `.Some(true)` = ignore, `.Some(false)` = explicit un-ignore (`!`), `.None` = no match.
+priv fn gitignore_match_relative(gi: GitIgnoreFile, rel_path: str, is_dir: bool) -> Option<bool> {
+    let rel: [u8] = rel_path
+    gitignore_match_rel_bytes(gi, rel, is_dir)
+}
+
+/// Matches a full/walked path `full_path` against `gi` with zero heap allocations.
+pub fn gitignore_match_path(gi: GitIgnoreFile, full_path: str, is_dir: bool) -> Option<bool> {
+    let pb: [u8] = full_path
+    let bb: [u8] = gi.base
+    let rel: [u8] = if bb.len() == 0 || (bb.len() == 1 && bb[0] == '.') {
+        if bytes_has_prefix(pb, b"./") {
+            pb[2..]
+        } else if pb.len() > 0 && pb[0] == '/' {
+            return .None
+        } else {
+            pb
+        }
+    } else if bb.len() == 1 && bb[0] == '/' {
+        if pb.len() > 1 && pb[0] == '/' {
+            pb[1..]
+        } else {
+            return .None
+        }
+    } else if pb.len() > bb.len() && pb[bb.len()] == '/' && bytes_has_prefix(pb, bb) {
+        pb[(bb.len() + 1)..]
+    } else {
+        return .None
+    }
+    gitignore_match_rel_bytes(gi, rel, is_dir)
+}
+
+// ============================================================================
+// `.gitmodules` Parser (`gocodewalker/gitmodule.go`) & 5-Tier Ignore Stack
+// ============================================================================
+
+/// Extracts submodule `path = ...` entries from `.gitmodules` (`gitmodule.go:8-23`).
+pub fn extract_git_module_folders(content: [u8]) -> Vec<str> {
+    let out: Vec<str> = []
+    let n = content.len()
+    let pos: u64 = 0
+    while pos < n {
+        let nl = std.bytes.find_byte(content, pos, n, '\n')
+        let line = content[pos..nl]
+        let i: u64 = 0
+        let llen = line.len()
+        while i < llen && is_ws_byte(line[i]) {
+            i += 1
+        }
+        if i + 4 <= llen && std.bytes.eq(line[i..(i + 4)], b"path") {
+            i += 4
+            while i < llen && is_ws_byte(line[i]) {
+                i += 1
+            }
+            if i < llen && line[i] == '=' {
+                i += 1
+                let val = trim_ascii_ws(line[i..])
+                out.push(std.text.from_utf8_lossy(val))
+            }
+        }
+        pos = if nl < n { nl + 1 } else { n }
+    }
+    out
+}
+
+/// 5-tier ignore stack matching `gocodewalker/ignore_match.go:28-80`.
+pub struct IgnoreStack {
+    global_ignores: Vec<GitIgnoreFile>
+    gitignores: Vec<GitIgnoreFile>
+    ignores: Vec<GitIgnoreFile>
+    custom_ignores: Vec<GitIgnoreFile>
+    module_ignores: Vec<GitIgnoreFile>
+}
+
+pub fn IgnoreStack.new() -> IgnoreStack {
+    IgnoreStack {
+        global_ignores: [],
+        gitignores: [],
+        ignores: [],
+        custom_ignores: [],
+        module_ignores: [],
+    }
+}
+
+priv fn ignore_stack_is_empty(s: IgnoreStack) -> bool {
+    s.global_ignores.len() == 0
+        && s.gitignores.len() == 0
+        && s.ignores.len() == 0
+        && s.custom_ignores.len() == 0
+        && s.module_ignores.len() == 0
+}
+
+priv fn eval_ignore_tier(tier: [GitIgnoreFile], path: str, is_dir: bool) -> Option<bool> {
+    let i = tier.len()
+    while i > 0 {
+        i -= 1
+        if gitignore_match_path(tier[i], path, is_dir) is .Some(ign) {
+            return .Some(ign)
+        }
+    }
+    .None
+}
+
+/// Evaluates a 2-layer ignore stack (`extra` child-dir rules over read-only `root` rules)
+/// in exact `gocodewalker` priority order with zero cloning of root rules.
+priv fn ignore_stack_match_layered(root: IgnoreStack, extra: IgnoreStack, path: str, is_dir: bool) -> bool {
+    if is_dir {
+        if eval_ignore_tier(extra.module_ignores.view_of(), path, true) is .Some(ign) {
+            return ign
+        }
+        if eval_ignore_tier(root.module_ignores.view_of(), path, true) is .Some(ign) {
+            return ign
+        }
+    }
+    if eval_ignore_tier(extra.custom_ignores.view_of(), path, is_dir) is .Some(ign) {
+        return ign
+    }
+    if eval_ignore_tier(root.custom_ignores.view_of(), path, is_dir) is .Some(ign) {
+        return ign
+    }
+    if eval_ignore_tier(extra.ignores.view_of(), path, is_dir) is .Some(ign) {
+        return ign
+    }
+    if eval_ignore_tier(root.ignores.view_of(), path, is_dir) is .Some(ign) {
+        return ign
+    }
+    if eval_ignore_tier(extra.gitignores.view_of(), path, is_dir) is .Some(ign) {
+        return ign
+    }
+    if eval_ignore_tier(root.gitignores.view_of(), path, is_dir) is .Some(ign) {
+        return ign
+    }
+    if eval_ignore_tier(root.global_ignores.view_of(), path, is_dir) is .Some(ign) {
+        return ign
+    }
+    false
+}
+
+/// Evaluates the 5 ignore tiers in exact `gocodewalker` priority order (highest -> lowest):
+/// `.gitmodules` (dirs only) > `.sccignore` > `.ignore` > `.gitignore`+`info/exclude` > `--ignore-file`.
+pub fn ignore_stack_match(stack: IgnoreStack, path: str, is_dir: bool) -> bool {
+    if is_dir {
+        if eval_ignore_tier(stack.module_ignores.view_of(), path, true) is .Some(ign) {
+            return ign
+        }
+    }
+    if eval_ignore_tier(stack.custom_ignores.view_of(), path, is_dir) is .Some(ign) {
+        return ign
+    }
+    if eval_ignore_tier(stack.ignores.view_of(), path, is_dir) is .Some(ign) {
+        return ign
+    }
+    if eval_ignore_tier(stack.gitignores.view_of(), path, is_dir) is .Some(ign) {
+        return ign
+    }
+    if eval_ignore_tier(stack.global_ignores.view_of(), path, is_dir) is .Some(ign) {
+        return ign
+    }
+    false
+}
+
+// ============================================================================
+// `.git/info/exclude` & Worktree `gitdir:` / `commondir` Loader (`gocodewalker/file.go:489-535`)
+// ============================================================================
+
+priv fn join_path_simple(base: str, child: str) -> str {
+    if base.is_empty() || base == "." {
+        return child.clone()
+    }
+    let bb: [u8] = base
+    if bb[bb.len() - 1] == '/' {
+        "$base$child"
+    } else {
+        "$base/$child"
+    }
+}
+
+priv fn resolve_gitdir_file(directory: str, git_file: str) -> Option<str> needs { std.sys.Fs } {
+    let raw = (try std.sys.Fs.read(git_file)).ok()
+    let .Some(bytes) = raw else {
+        return .None
+    }
+    let first_line = line_before_lf(bytes.view_of())
+    if !bytes_has_prefix(first_line, b"gitdir:") {
+        return .None
+    }
+    let rest = trim_ascii_ws(first_line[7..])
+    if rest.len() == 0 {
+        return .None
+    }
+    let gitdir_raw = std.text.from_utf8_lossy(rest)
+    let gitdir = if rest[0] == '/' {
+        clean_posix_path(gitdir_raw)
+    } else {
+        clean_posix_path(join_path_simple(directory, gitdir_raw))
+    }
+
+    let commondir_path = clean_posix_path(join_path_simple(gitdir, "commondir"))
+    if (try std.sys.Fs.read(commondir_path)).ok() is .Some(cd_bytes) {
+        let common_slice = trim_ascii_ws(cd_bytes.view_of())
+        if common_slice.len() > 0 {
+            let common = std.text.from_utf8_lossy(common_slice)
+            gitdir = if common_slice[0] == '/' {
+                clean_posix_path(common)
+            } else {
+                clean_posix_path(join_path_simple(gitdir, common))
+            }
+        }
+    }
+    .Some(gitdir)
+}
+
+/// Loads `.git/info/exclude` (supporting worktree/submodule `.git` files with `gitdir:` + `commondir`).
+priv fn read_git_info_exclude(directory: str, git_is_dir: bool) -> Option<Vec<u8>> needs { std.sys.Fs } {
+    let git_entry = join_path_simple(directory, ".git")
+    let gitdir = if !git_is_dir {
+        match resolve_gitdir_file(directory, git_entry) {
+            .Some(resolved) => resolved,
+            .None => git_entry,
+        }
+    } else {
+        git_entry
+    }
+    let exclude_path = clean_posix_path(join_path_simple(join_path_simple(gitdir, "info"), "exclude"))
+    (try std.sys.Fs.read(exclude_path)).ok()
+}

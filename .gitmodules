@@ -1,0 +1,3 @@
+[submodule "ref/scc"]
+	path = ref/scc
+	url = https://github.com/boyter/scc.git

@@ -1,0 +1,6642 @@
+[
+  {
+    "Name": "C#",
+    "Bytes": 6701,
+    "CodeBytes": 0,
+    "Lines": 226,
+    "Code": 188,
+    "Comment": 4,
+    "Blank": 34,
+    "Complexity": 10,
+    "Count": 2,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "C#",
+        "PossibleLanguages": [
+          "C#"
+        ],
+        "Filename": "Build.csx",
+        "Extension": "csx",
+        "Location": "ref/scc/examples/language/Build.csx",
+        "Symlocation": "",
+        "Bytes": 4816,
+        "Lines": 150,
+        "Code": 128,
+        "Comment": 0,
+        "Blank": 22,
+        "Complexity": 7,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "C#",
+        "PossibleLanguages": [
+          "C#"
+        ],
+        "Filename": "csharp.cs",
+        "Extension": "cs",
+        "Location": "ref/scc/examples/language/csharp.cs",
+        "Symlocation": "",
+        "Bytes": 1885,
+        "Lines": 76,
+        "Code": 60,
+        "Comment": 4,
+        "Blank": 12,
+        "Complexity": 3,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Clipper",
+    "Bytes": 1202,
+    "CodeBytes": 0,
+    "Lines": 56,
+    "Code": 25,
+    "Comment": 19,
+    "Blank": 12,
+    "Complexity": 0,
+    "Count": 2,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Clipper",
+        "PossibleLanguages": [
+          "Clipper"
+        ],
+        "Filename": "test.ch",
+        "Extension": "ch",
+        "Location": "ref/scc/examples/language/test.ch",
+        "Symlocation": "",
+        "Bytes": 560,
+        "Lines": 22,
+        "Code": 8,
+        "Comment": 9,
+        "Blank": 5,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Clipper",
+        "PossibleLanguages": [
+          "Clipper"
+        ],
+        "Filename": "test.prg",
+        "Extension": "prg",
+        "Location": "ref/scc/examples/language/test.prg",
+        "Symlocation": "",
+        "Bytes": 642,
+        "Lines": 34,
+        "Code": 17,
+        "Comment": 10,
+        "Blank": 7,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Cuda",
+    "Bytes": 1358,
+    "CodeBytes": 0,
+    "Lines": 61,
+    "Code": 38,
+    "Comment": 9,
+    "Blank": 14,
+    "Complexity": 5,
+    "Count": 2,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Cuda",
+        "PossibleLanguages": [
+          "Cuda"
+        ],
+        "Filename": "cuda.cu",
+        "Extension": "cu",
+        "Location": "ref/scc/examples/language/cuda.cu",
+        "Symlocation": "",
+        "Bytes": 927,
+        "Lines": 43,
+        "Code": 28,
+        "Comment": 7,
+        "Blank": 8,
+        "Complexity": 3,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Cuda",
+        "PossibleLanguages": [
+          "Cuda"
+        ],
+        "Filename": "cudaheader.cuh",
+        "Extension": "cuh",
+        "Location": "ref/scc/examples/language/cudaheader.cuh",
+        "Symlocation": "",
+        "Bytes": 431,
+        "Lines": 18,
+        "Code": 10,
+        "Comment": 2,
+        "Blank": 6,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "IBM i CL",
+    "Bytes": 255,
+    "CodeBytes": 0,
+    "Lines": 9,
+    "Code": 6,
+    "Comment": 3,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 2,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "IBM i CL",
+        "PossibleLanguages": [
+          "Batch",
+          "IBM i CL"
+        ],
+        "Filename": "command.cmd",
+        "Extension": "cmd",
+        "Location": "ref/scc/examples/language/command.cmd",
+        "Symlocation": "",
+        "Bytes": 178,
+        "Lines": 4,
+        "Code": 3,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "IBM i CL",
+        "PossibleLanguages": [
+          "IBM i CL"
+        ],
+        "Filename": "program.clle",
+        "Extension": "clle",
+        "Location": "ref/scc/examples/language/program.clle",
+        "Symlocation": "",
+        "Bytes": 77,
+        "Lines": 5,
+        "Code": 3,
+        "Comment": 2,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Makefile",
+    "Bytes": 19,
+    "CodeBytes": 0,
+    "Lines": 2,
+    "Code": 2,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 2,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Makefile",
+        "PossibleLanguages": [
+          "Makefile"
+        ],
+        "Filename": "GNUMakefile",
+        "Extension": "GNUMakefile",
+        "Location": "ref/scc/examples/language/GNUMakefile",
+        "Symlocation": "",
+        "Bytes": 11,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Makefile",
+        "PossibleLanguages": [
+          "Makefile"
+        ],
+        "Filename": "makefile",
+        "Extension": "makefile",
+        "Location": "ref/scc/examples/language/makefile",
+        "Symlocation": "",
+        "Bytes": 8,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "RPGLE",
+    "Bytes": 220,
+    "CodeBytes": 0,
+    "Lines": 10,
+    "Code": 7,
+    "Comment": 3,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 2,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "RPGLE",
+        "PossibleLanguages": [
+          "RPGLE"
+        ],
+        "Filename": "free.rpgle",
+        "Extension": "rpgle",
+        "Location": "ref/scc/examples/language/free.rpgle",
+        "Symlocation": "",
+        "Bytes": 93,
+        "Lines": 4,
+        "Code": 3,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "RPGLE",
+        "PossibleLanguages": [
+          "RPGLE"
+        ],
+        "Filename": "mixed.rpgle",
+        "Extension": "rpgle",
+        "Location": "ref/scc/examples/language/mixed.rpgle",
+        "Symlocation": "",
+        "Bytes": 127,
+        "Lines": 6,
+        "Code": 4,
+        "Comment": 2,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "ABNF",
+    "Bytes": 645,
+    "CodeBytes": 0,
+    "Lines": 20,
+    "Code": 16,
+    "Comment": 0,
+    "Blank": 4,
+    "Complexity": 8,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "ABNF",
+        "PossibleLanguages": [
+          "ABNF"
+        ],
+        "Filename": "abnf.abnf",
+        "Extension": "abnf",
+        "Location": "ref/scc/examples/language/abnf.abnf",
+        "Symlocation": "",
+        "Bytes": 645,
+        "Lines": 20,
+        "Code": 16,
+        "Comment": 0,
+        "Blank": 4,
+        "Complexity": 8,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "AL",
+    "Bytes": 833,
+    "CodeBytes": 0,
+    "Lines": 35,
+    "Code": 27,
+    "Comment": 4,
+    "Blank": 4,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "AL",
+        "PossibleLanguages": [
+          "AL"
+        ],
+        "Filename": "al.al",
+        "Extension": "al",
+        "Location": "ref/scc/examples/language/al.al",
+        "Symlocation": "",
+        "Bytes": 833,
+        "Lines": 35,
+        "Code": 27,
+        "Comment": 4,
+        "Blank": 4,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "AWK",
+    "Bytes": 565,
+    "CodeBytes": 0,
+    "Lines": 28,
+    "Code": 23,
+    "Comment": 1,
+    "Blank": 4,
+    "Complexity": 4,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "AWK",
+        "PossibleLanguages": [
+          "AWK"
+        ],
+        "Filename": "nawk.awk",
+        "Extension": "awk",
+        "Location": "ref/scc/examples/language/nawk.awk",
+        "Symlocation": "",
+        "Bytes": 565,
+        "Lines": 28,
+        "Code": 23,
+        "Comment": 1,
+        "Blank": 4,
+        "Complexity": 4,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Alchemist",
+    "Bytes": 450,
+    "CodeBytes": 0,
+    "Lines": 20,
+    "Code": 20,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 55,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Alchemist",
+        "PossibleLanguages": [
+          "Alchemist"
+        ],
+        "Filename": "alchemist.crn",
+        "Extension": "crn",
+        "Location": "ref/scc/examples/language/alchemist.crn",
+        "Symlocation": "",
+        "Bytes": 450,
+        "Lines": 20,
+        "Code": 20,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 55,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Algol 68",
+    "Bytes": 1066,
+    "CodeBytes": 0,
+    "Lines": 31,
+    "Code": 25,
+    "Comment": 0,
+    "Blank": 6,
+    "Complexity": 10,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Algol 68",
+        "PossibleLanguages": [
+          "Algol 68"
+        ],
+        "Filename": "algol68.a68",
+        "Extension": "a68",
+        "Location": "ref/scc/examples/language/algol68.a68",
+        "Symlocation": "",
+        "Bytes": 1066,
+        "Lines": 31,
+        "Code": 25,
+        "Comment": 0,
+        "Blank": 6,
+        "Complexity": 10,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Alloy",
+    "Bytes": 1238,
+    "CodeBytes": 0,
+    "Lines": 50,
+    "Code": 4,
+    "Comment": 40,
+    "Blank": 6,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Alloy",
+        "PossibleLanguages": [
+          "Alloy"
+        ],
+        "Filename": "barber_solutions.als",
+        "Extension": "als",
+        "Location": "ref/scc/examples/language/barber_solutions.als",
+        "Symlocation": "",
+        "Bytes": 1238,
+        "Lines": 50,
+        "Code": 4,
+        "Comment": 40,
+        "Blank": 6,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Amber",
+    "Bytes": 951,
+    "CodeBytes": 0,
+    "Lines": 50,
+    "Code": 44,
+    "Comment": 1,
+    "Blank": 5,
+    "Complexity": 10,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Amber",
+        "PossibleLanguages": [
+          "Amber"
+        ],
+        "Filename": "Amber.ab",
+        "Extension": "ab",
+        "Location": "ref/scc/examples/language/Amber.ab",
+        "Symlocation": "",
+        "Bytes": 951,
+        "Lines": 50,
+        "Code": 44,
+        "Comment": 1,
+        "Blank": 5,
+        "Complexity": 10,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Apex",
+    "Bytes": 1257,
+    "CodeBytes": 0,
+    "Lines": 48,
+    "Code": 33,
+    "Comment": 9,
+    "Blank": 6,
+    "Complexity": 9,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Apex",
+        "PossibleLanguages": [
+          "Apex"
+        ],
+        "Filename": "apex.apex",
+        "Extension": "apex",
+        "Location": "ref/scc/examples/language/apex.apex",
+        "Symlocation": "",
+        "Bytes": 1257,
+        "Lines": 48,
+        "Code": 33,
+        "Comment": 9,
+        "Blank": 6,
+        "Complexity": 9,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "ArkTs",
+    "Bytes": 1551,
+    "CodeBytes": 0,
+    "Lines": 64,
+    "Code": 58,
+    "Comment": 3,
+    "Blank": 3,
+    "Complexity": 1,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "ArkTs",
+        "PossibleLanguages": [
+          "ArkTs"
+        ],
+        "Filename": "ArkTs.ets",
+        "Extension": "ets",
+        "Location": "ref/scc/examples/language/ArkTs.ets",
+        "Symlocation": "",
+        "Bytes": 1551,
+        "Lines": 64,
+        "Code": 58,
+        "Comment": 3,
+        "Blank": 3,
+        "Complexity": 1,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Arturo",
+    "Bytes": 9981,
+    "CodeBytes": 0,
+    "Lines": 417,
+    "Code": 262,
+    "Comment": 89,
+    "Blank": 66,
+    "Complexity": 22,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Arturo",
+        "PossibleLanguages": [
+          "Arturo"
+        ],
+        "Filename": "arturo.art",
+        "Extension": "art",
+        "Location": "ref/scc/examples/language/arturo.art",
+        "Symlocation": "",
+        "Bytes": 9981,
+        "Lines": 417,
+        "Code": 262,
+        "Comment": 89,
+        "Blank": 66,
+        "Complexity": 22,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Astro",
+    "Bytes": 371,
+    "CodeBytes": 0,
+    "Lines": 12,
+    "Code": 12,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Astro",
+        "PossibleLanguages": [
+          "Astro"
+        ],
+        "Filename": "astro.astro",
+        "Extension": "astro",
+        "Location": "ref/scc/examples/language/astro.astro",
+        "Symlocation": "",
+        "Bytes": 371,
+        "Lines": 12,
+        "Code": 12,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "BASH",
+    "Bytes": 11,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 1,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "BASH",
+        "PossibleLanguages": [
+          "BASH"
+        ],
+        "Filename": ".bash_login",
+        "Extension": ".bash_login",
+        "Location": "ref/scc/examples/language/.bash_login",
+        "Symlocation": "",
+        "Bytes": 11,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Bean",
+    "Bytes": 766,
+    "CodeBytes": 0,
+    "Lines": 17,
+    "Code": 14,
+    "Comment": 0,
+    "Blank": 3,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Bean",
+        "PossibleLanguages": [
+          "Bean"
+        ],
+        "Filename": "bean.beancount",
+        "Extension": "beancount",
+        "Location": "ref/scc/examples/language/bean.beancount",
+        "Symlocation": "",
+        "Bytes": 766,
+        "Lines": 17,
+        "Code": 14,
+        "Comment": 0,
+        "Blank": 3,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Bicep",
+    "Bytes": 1138,
+    "CodeBytes": 0,
+    "Lines": 50,
+    "Code": 37,
+    "Comment": 5,
+    "Blank": 8,
+    "Complexity": 5,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Bicep",
+        "PossibleLanguages": [
+          "Bicep"
+        ],
+        "Filename": "bicep.bicep",
+        "Extension": "bicep",
+        "Location": "ref/scc/examples/language/bicep.bicep",
+        "Symlocation": "",
+        "Bytes": 1138,
+        "Lines": 50,
+        "Code": 37,
+        "Comment": 5,
+        "Blank": 8,
+        "Complexity": 5,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Bitbucket Pipeline",
+    "Bytes": 579,
+    "CodeBytes": 0,
+    "Lines": 23,
+    "Code": 22,
+    "Comment": 0,
+    "Blank": 1,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Bitbucket Pipeline",
+        "PossibleLanguages": [
+          "Bitbucket Pipeline"
+        ],
+        "Filename": "bitbucket-pipelines.yml",
+        "Extension": "",
+        "Location": "ref/scc/examples/language/bitbucket-pipelines.yml",
+        "Symlocation": "",
+        "Bytes": 579,
+        "Lines": 23,
+        "Code": 22,
+        "Comment": 0,
+        "Blank": 1,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Blueprint",
+    "Bytes": 171,
+    "CodeBytes": 0,
+    "Lines": 12,
+    "Code": 5,
+    "Comment": 5,
+    "Blank": 2,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Blueprint",
+        "PossibleLanguages": [
+          "Blueprint"
+        ],
+        "Filename": "Blueprint.blp",
+        "Extension": "blp",
+        "Location": "ref/scc/examples/language/Blueprint.blp",
+        "Symlocation": "",
+        "Bytes": 171,
+        "Lines": 12,
+        "Code": 5,
+        "Comment": 5,
+        "Blank": 2,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Blyx",
+    "Bytes": 471,
+    "CodeBytes": 0,
+    "Lines": 25,
+    "Code": 20,
+    "Comment": 2,
+    "Blank": 3,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Blyx",
+        "PossibleLanguages": [
+          "Blyx"
+        ],
+        "Filename": "Blyx.blyx",
+        "Extension": "blyx",
+        "Location": "ref/scc/examples/language/Blyx.blyx",
+        "Symlocation": "",
+        "Bytes": 471,
+        "Lines": 25,
+        "Code": 20,
+        "Comment": 2,
+        "Blank": 3,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Boo",
+    "Bytes": 29,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 1,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Boo",
+        "PossibleLanguages": [
+          "Boo"
+        ],
+        "Filename": "boo.boo",
+        "Extension": "boo",
+        "Location": "ref/scc/examples/language/boo.boo",
+        "Symlocation": "",
+        "Bytes": 29,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Bosque",
+    "Bytes": 6900,
+    "CodeBytes": 0,
+    "Lines": 179,
+    "Code": 139,
+    "Comment": 8,
+    "Blank": 32,
+    "Complexity": 1,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Bosque",
+        "PossibleLanguages": [
+          "Bosque"
+        ],
+        "Filename": "bosque.bsq",
+        "Extension": "bsq",
+        "Location": "ref/scc/examples/language/bosque.bsq",
+        "Symlocation": "",
+        "Bytes": 6900,
+        "Lines": 179,
+        "Code": 139,
+        "Comment": 8,
+        "Blank": 32,
+        "Complexity": 1,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Bru",
+    "Bytes": 331,
+    "CodeBytes": 0,
+    "Lines": 20,
+    "Code": 17,
+    "Comment": 0,
+    "Blank": 3,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Bru",
+        "PossibleLanguages": [
+          "Bru"
+        ],
+        "Filename": "bru.bru",
+        "Extension": "bru",
+        "Location": "ref/scc/examples/language/bru.bru",
+        "Symlocation": "",
+        "Bytes": 331,
+        "Lines": 20,
+        "Code": 17,
+        "Comment": 0,
+        "Blank": 3,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "C",
+    "Bytes": 993,
+    "CodeBytes": 0,
+    "Lines": 54,
+    "Code": 44,
+    "Comment": 1,
+    "Blank": 9,
+    "Complexity": 11,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "C",
+        "PossibleLanguages": [
+          "C"
+        ],
+        "Filename": "c.c",
+        "Extension": "c",
+        "Location": "ref/scc/examples/language/c.c",
+        "Symlocation": "",
+        "Bytes": 993,
+        "Lines": 54,
+        "Code": 44,
+        "Comment": 1,
+        "Blank": 9,
+        "Complexity": 11,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "C Header",
+    "Bytes": 130,
+    "CodeBytes": 0,
+    "Lines": 6,
+    "Code": 4,
+    "Comment": 0,
+    "Blank": 2,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "C Header",
+        "PossibleLanguages": [
+          "C Header",
+          "C++ Header",
+          "Objective C"
+        ],
+        "Filename": "cheader.h",
+        "Extension": "h",
+        "Location": "ref/scc/examples/language/cheader.h",
+        "Symlocation": "",
+        "Bytes": 130,
+        "Lines": 6,
+        "Code": 4,
+        "Comment": 0,
+        "Blank": 2,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "C Shell",
+    "Bytes": 6,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 1,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "C Shell",
+        "PossibleLanguages": [
+          "C Shell"
+        ],
+        "Filename": ".cshrc",
+        "Extension": ".cshrc",
+        "Location": "ref/scc/examples/language/.cshrc",
+        "Symlocation": "",
+        "Bytes": 6,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "C++",
+    "Bytes": 189,
+    "CodeBytes": 0,
+    "Lines": 9,
+    "Code": 7,
+    "Comment": 1,
+    "Blank": 1,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "C++",
+        "PossibleLanguages": [
+          "C++"
+        ],
+        "Filename": "cplusplus.cpp",
+        "Extension": "cpp",
+        "Location": "ref/scc/examples/language/cplusplus.cpp",
+        "Symlocation": "",
+        "Bytes": 189,
+        "Lines": 9,
+        "Code": 7,
+        "Comment": 1,
+        "Blank": 1,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "C++ Header",
+    "Bytes": 900,
+    "CodeBytes": 0,
+    "Lines": 39,
+    "Code": 32,
+    "Comment": 1,
+    "Blank": 6,
+    "Complexity": 8,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "C++ Header",
+        "PossibleLanguages": [
+          "C++ Header"
+        ],
+        "Filename": "cplusplusheader.hpp",
+        "Extension": "hpp",
+        "Location": "ref/scc/examples/language/cplusplusheader.hpp",
+        "Symlocation": "",
+        "Bytes": 900,
+        "Lines": 39,
+        "Code": 32,
+        "Comment": 1,
+        "Blank": 6,
+        "Complexity": 8,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "C3",
+    "Bytes": 109,
+    "CodeBytes": 0,
+    "Lines": 10,
+    "Code": 5,
+    "Comment": 4,
+    "Blank": 1,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "C3",
+        "PossibleLanguages": [
+          "C3"
+        ],
+        "Filename": "c3.c3",
+        "Extension": "c3",
+        "Location": "ref/scc/examples/language/c3.c3",
+        "Symlocation": "",
+        "Bytes": 109,
+        "Lines": 10,
+        "Code": 5,
+        "Comment": 4,
+        "Blank": 1,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "CMake",
+    "Bytes": 891,
+    "CodeBytes": 0,
+    "Lines": 28,
+    "Code": 21,
+    "Comment": 3,
+    "Blank": 4,
+    "Complexity": 7,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "CMake",
+        "PossibleLanguages": [
+          "CMake"
+        ],
+        "Filename": "CMakeLists.txt",
+        "Extension": "",
+        "Location": "ref/scc/examples/language/CMakeLists.txt",
+        "Symlocation": "",
+        "Bytes": 891,
+        "Lines": 28,
+        "Code": 21,
+        "Comment": 3,
+        "Blank": 4,
+        "Complexity": 7,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "COBOL",
+    "Bytes": 209,
+    "CodeBytes": 0,
+    "Lines": 7,
+    "Code": 5,
+    "Comment": 2,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "COBOL",
+        "PossibleLanguages": [
+          "COBOL"
+        ],
+        "Filename": "fixed.cbl",
+        "Extension": "cbl",
+        "Location": "ref/scc/examples/language/fixed.cbl",
+        "Symlocation": "",
+        "Bytes": 209,
+        "Lines": 7,
+        "Code": 5,
+        "Comment": 2,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Cairo",
+    "Bytes": 439,
+    "CodeBytes": 0,
+    "Lines": 28,
+    "Code": 25,
+    "Comment": 0,
+    "Blank": 3,
+    "Complexity": 4,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Cairo",
+        "PossibleLanguages": [
+          "Cairo"
+        ],
+        "Filename": "cairo.cairo",
+        "Extension": "cairo",
+        "Location": "ref/scc/examples/language/cairo.cairo",
+        "Symlocation": "",
+        "Bytes": 439,
+        "Lines": 28,
+        "Code": 25,
+        "Comment": 0,
+        "Blank": 3,
+        "Complexity": 4,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Cangjie",
+    "Bytes": 512,
+    "CodeBytes": 0,
+    "Lines": 27,
+    "Code": 20,
+    "Comment": 2,
+    "Blank": 5,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Cangjie",
+        "PossibleLanguages": [
+          "Cangjie"
+        ],
+        "Filename": "main.cj",
+        "Extension": "cj",
+        "Location": "ref/scc/examples/language/main.cj",
+        "Symlocation": "",
+        "Bytes": 512,
+        "Lines": 27,
+        "Code": 20,
+        "Comment": 2,
+        "Blank": 5,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Cap'n Proto",
+    "Bytes": 398,
+    "CodeBytes": 0,
+    "Lines": 27,
+    "Code": 21,
+    "Comment": 1,
+    "Blank": 5,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Cap'n Proto",
+        "PossibleLanguages": [
+          "Cap'n Proto"
+        ],
+        "Filename": "capnproto.capnp",
+        "Extension": "capnp",
+        "Location": "ref/scc/examples/language/capnproto.capnp",
+        "Symlocation": "",
+        "Bytes": 398,
+        "Lines": 27,
+        "Code": 21,
+        "Comment": 1,
+        "Blank": 5,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Chapel",
+    "Bytes": 343,
+    "CodeBytes": 0,
+    "Lines": 14,
+    "Code": 12,
+    "Comment": 2,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Chapel",
+        "PossibleLanguages": [
+          "Chapel"
+        ],
+        "Filename": "chapel.chpl",
+        "Extension": "chpl",
+        "Location": "ref/scc/examples/language/chapel.chpl",
+        "Symlocation": "",
+        "Bytes": 343,
+        "Lines": 14,
+        "Code": 12,
+        "Comment": 2,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Circom",
+    "Bytes": 672,
+    "CodeBytes": 0,
+    "Lines": 34,
+    "Code": 23,
+    "Comment": 7,
+    "Blank": 4,
+    "Complexity": 7,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Circom",
+        "PossibleLanguages": [
+          "Circom"
+        ],
+        "Filename": "circom.circom",
+        "Extension": "circom",
+        "Location": "ref/scc/examples/language/circom.circom",
+        "Symlocation": "",
+        "Bytes": 672,
+        "Lines": 34,
+        "Code": 23,
+        "Comment": 7,
+        "Blank": 4,
+        "Complexity": 7,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Clojure",
+    "Bytes": 9,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 1,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Clojure",
+        "PossibleLanguages": [
+          "Clojure"
+        ],
+        "Filename": "clojure.cljc",
+        "Extension": "cljc",
+        "Location": "ref/scc/examples/language/clojure.cljc",
+        "Symlocation": "",
+        "Bytes": 9,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "CloudFormation (JSON)",
+    "Bytes": 9241,
+    "CodeBytes": 0,
+    "Lines": 407,
+    "Code": 407,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 3,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "CloudFormation (JSON)",
+        "PossibleLanguages": [
+          "CloudFormation (JSON)",
+          "JSON"
+        ],
+        "Filename": "cloudformation.json",
+        "Extension": "json",
+        "Location": "ref/scc/examples/language/cloudformation.json",
+        "Symlocation": "",
+        "Bytes": 9241,
+        "Lines": 407,
+        "Code": 407,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 3,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "CloudFormation (YAML)",
+    "Bytes": 4697,
+    "CodeBytes": 0,
+    "Lines": 150,
+    "Code": 133,
+    "Comment": 1,
+    "Blank": 16,
+    "Complexity": 19,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "CloudFormation (YAML)",
+        "PossibleLanguages": [
+          "CloudFormation (YAML)",
+          "YAML"
+        ],
+        "Filename": "cloudformation.yml",
+        "Extension": "yml",
+        "Location": "ref/scc/examples/language/cloudformation.yml",
+        "Symlocation": "",
+        "Bytes": 4697,
+        "Lines": 150,
+        "Code": 133,
+        "Comment": 1,
+        "Blank": 16,
+        "Complexity": 19,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Cypher",
+    "Bytes": 868,
+    "CodeBytes": 0,
+    "Lines": 28,
+    "Code": 10,
+    "Comment": 12,
+    "Blank": 6,
+    "Complexity": 9,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Cypher",
+        "PossibleLanguages": [
+          "Cypher"
+        ],
+        "Filename": "cypher.cypher",
+        "Extension": "cypher",
+        "Location": "ref/scc/examples/language/cypher.cypher",
+        "Symlocation": "",
+        "Bytes": 868,
+        "Lines": 28,
+        "Code": 10,
+        "Comment": 12,
+        "Blank": 6,
+        "Complexity": 9,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "D2",
+    "Bytes": 897,
+    "CodeBytes": 0,
+    "Lines": 51,
+    "Code": 40,
+    "Comment": 2,
+    "Blank": 9,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "D2",
+        "PossibleLanguages": [
+          "D2"
+        ],
+        "Filename": "d2.d2",
+        "Extension": "d2",
+        "Location": "ref/scc/examples/language/d2.d2",
+        "Symlocation": "",
+        "Bytes": 897,
+        "Lines": 51,
+        "Code": 40,
+        "Comment": 2,
+        "Blank": 9,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "DAML",
+    "Bytes": 316,
+    "CodeBytes": 0,
+    "Lines": 14,
+    "Code": 10,
+    "Comment": 0,
+    "Blank": 4,
+    "Complexity": 7,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "DAML",
+        "PossibleLanguages": [
+          "DAML"
+        ],
+        "Filename": "daml.daml",
+        "Extension": "daml",
+        "Location": "ref/scc/examples/language/daml.daml",
+        "Symlocation": "",
+        "Bytes": 316,
+        "Lines": 14,
+        "Code": 10,
+        "Comment": 0,
+        "Blank": 4,
+        "Complexity": 7,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "DM",
+    "Bytes": 287,
+    "CodeBytes": 0,
+    "Lines": 21,
+    "Code": 12,
+    "Comment": 7,
+    "Blank": 2,
+    "Complexity": 4,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "DM",
+        "PossibleLanguages": [
+          "DM"
+        ],
+        "Filename": "test.dm",
+        "Extension": "dm",
+        "Location": "ref/scc/examples/language/test.dm",
+        "Symlocation": "",
+        "Bytes": 287,
+        "Lines": 21,
+        "Code": 12,
+        "Comment": 7,
+        "Blank": 2,
+        "Complexity": 4,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "DOT",
+    "Bytes": 381,
+    "CodeBytes": 0,
+    "Lines": 12,
+    "Code": 7,
+    "Comment": 5,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "DOT",
+        "PossibleLanguages": [
+          "DOT"
+        ],
+        "Filename": "dot.gv",
+        "Extension": "gv",
+        "Location": "ref/scc/examples/language/dot.gv",
+        "Symlocation": "",
+        "Bytes": 381,
+        "Lines": 12,
+        "Code": 7,
+        "Comment": 5,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Docker ignore",
+    "Bytes": 45,
+    "CodeBytes": 0,
+    "Lines": 3,
+    "Code": 2,
+    "Comment": 1,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Docker ignore",
+        "PossibleLanguages": [
+          "Docker ignore"
+        ],
+        "Filename": ".dockerignore",
+        "Extension": ".dockerignore",
+        "Location": "ref/scc/examples/language/.dockerignore",
+        "Symlocation": "",
+        "Bytes": 45,
+        "Lines": 3,
+        "Code": 2,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Dockerfile",
+    "Bytes": 20,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 1,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Dockerfile",
+        "PossibleLanguages": [
+          "Dockerfile"
+        ],
+        "Filename": "Dockerfile",
+        "Extension": "Dockerfile",
+        "Location": "ref/scc/examples/language/Dockerfile",
+        "Symlocation": "",
+        "Bytes": 20,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Elixir Template",
+    "Bytes": 122,
+    "CodeBytes": 0,
+    "Lines": 6,
+    "Code": 5,
+    "Comment": 0,
+    "Blank": 1,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Elixir Template",
+        "PossibleLanguages": [
+          "Elixir Template"
+        ],
+        "Filename": "elixirtemplate.eex",
+        "Extension": "eex",
+        "Location": "ref/scc/examples/language/elixirtemplate.eex",
+        "Symlocation": "",
+        "Bytes": 122,
+        "Lines": 6,
+        "Code": 5,
+        "Comment": 0,
+        "Blank": 1,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Elm",
+    "Bytes": 76,
+    "CodeBytes": 0,
+    "Lines": 6,
+    "Code": 5,
+    "Comment": 0,
+    "Blank": 1,
+    "Complexity": 1,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Elm",
+        "PossibleLanguages": [
+          "Elm"
+        ],
+        "Filename": "elm.elm",
+        "Extension": "elm",
+        "Location": "ref/scc/examples/language/elm.elm",
+        "Symlocation": "",
+        "Bytes": 76,
+        "Lines": 6,
+        "Code": 5,
+        "Comment": 0,
+        "Blank": 1,
+        "Complexity": 1,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "EmiT",
+    "Bytes": 389,
+    "CodeBytes": 0,
+    "Lines": 23,
+    "Code": 13,
+    "Comment": 1,
+    "Blank": 9,
+    "Complexity": 5,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "EmiT",
+        "PossibleLanguages": [
+          "EmiT"
+        ],
+        "Filename": "emit.emit",
+        "Extension": "emit",
+        "Location": "ref/scc/examples/language/emit.emit",
+        "Symlocation": "",
+        "Bytes": 389,
+        "Lines": 23,
+        "Code": 13,
+        "Comment": 1,
+        "Blank": 9,
+        "Complexity": 5,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "F#",
+    "Bytes": 55,
+    "CodeBytes": 0,
+    "Lines": 3,
+    "Code": 3,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 1,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "F#",
+        "PossibleLanguages": [
+          "F#"
+        ],
+        "Filename": "FSharp.fs",
+        "Extension": "fs",
+        "Location": "ref/scc/examples/language/FSharp.fs",
+        "Symlocation": "",
+        "Bytes": 55,
+        "Lines": 3,
+        "Code": 3,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 1,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "FSL",
+    "Bytes": 5379,
+    "CodeBytes": 0,
+    "Lines": 151,
+    "Code": 114,
+    "Comment": 1,
+    "Blank": 36,
+    "Complexity": 33,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "FSL",
+        "PossibleLanguages": [
+          "FSL"
+        ],
+        "Filename": "fsl.fsl",
+        "Extension": "fsl",
+        "Location": "ref/scc/examples/language/fsl.fsl",
+        "Symlocation": "",
+        "Bytes": 5379,
+        "Lines": 151,
+        "Code": 114,
+        "Comment": 1,
+        "Blank": 36,
+        "Complexity": 33,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "FXML",
+    "Bytes": 208,
+    "CodeBytes": 0,
+    "Lines": 9,
+    "Code": 8,
+    "Comment": 0,
+    "Blank": 1,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "FXML",
+        "PossibleLanguages": [
+          "FXML"
+        ],
+        "Filename": "fxml.fxml",
+        "Extension": "fxml",
+        "Location": "ref/scc/examples/language/fxml.fxml",
+        "Symlocation": "",
+        "Bytes": 208,
+        "Lines": 9,
+        "Code": 8,
+        "Comment": 0,
+        "Blank": 1,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Faber",
+    "Bytes": 282,
+    "CodeBytes": 0,
+    "Lines": 14,
+    "Code": 9,
+    "Comment": 2,
+    "Blank": 3,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Faber",
+        "PossibleLanguages": [
+          "Faber"
+        ],
+        "Filename": "faber.fab",
+        "Extension": "fab",
+        "Location": "ref/scc/examples/language/faber.fab",
+        "Symlocation": "",
+        "Bytes": 282,
+        "Lines": 14,
+        "Code": 9,
+        "Comment": 2,
+        "Blank": 3,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Factor",
+    "Bytes": 554,
+    "CodeBytes": 0,
+    "Lines": 23,
+    "Code": 18,
+    "Comment": 1,
+    "Blank": 4,
+    "Complexity": 4,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Factor",
+        "PossibleLanguages": [
+          "Factor"
+        ],
+        "Filename": "factor.factor",
+        "Extension": "factor",
+        "Location": "ref/scc/examples/language/factor.factor",
+        "Symlocation": "",
+        "Bytes": 554,
+        "Lines": 23,
+        "Code": 18,
+        "Comment": 1,
+        "Blank": 4,
+        "Complexity": 4,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Flow9",
+    "Bytes": 447,
+    "CodeBytes": 0,
+    "Lines": 21,
+    "Code": 12,
+    "Comment": 6,
+    "Blank": 3,
+    "Complexity": 5,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Flow9",
+        "PossibleLanguages": [
+          "Flow9"
+        ],
+        "Filename": "flow9.flow",
+        "Extension": "flow",
+        "Location": "ref/scc/examples/language/flow9.flow",
+        "Symlocation": "",
+        "Bytes": 447,
+        "Lines": 21,
+        "Code": 12,
+        "Comment": 6,
+        "Blank": 3,
+        "Complexity": 5,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Futhark",
+    "Bytes": 945,
+    "CodeBytes": 0,
+    "Lines": 29,
+    "Code": 16,
+    "Comment": 10,
+    "Blank": 3,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Futhark",
+        "PossibleLanguages": [
+          "Futhark"
+        ],
+        "Filename": "linear_solve.fut",
+        "Extension": "fut",
+        "Location": "ref/scc/examples/language/linear_solve.fut",
+        "Symlocation": "",
+        "Bytes": 945,
+        "Lines": 29,
+        "Code": 16,
+        "Comment": 10,
+        "Blank": 3,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "G#",
+    "Bytes": 810,
+    "CodeBytes": 0,
+    "Lines": 36,
+    "Code": 33,
+    "Comment": 0,
+    "Blank": 3,
+    "Complexity": 9,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "G#",
+        "PossibleLanguages": [
+          "G#"
+        ],
+        "Filename": "gsharp.gs",
+        "Extension": "gs",
+        "Location": "ref/scc/examples/language/gsharp.gs",
+        "Symlocation": "",
+        "Bytes": 810,
+        "Lines": 36,
+        "Code": 33,
+        "Comment": 0,
+        "Blank": 3,
+        "Complexity": 9,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Gemfile",
+    "Bytes": 17,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 1,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Gemfile",
+        "PossibleLanguages": [
+          "Gemfile"
+        ],
+        "Filename": "Gemfile",
+        "Extension": "Gemfile",
+        "Location": "ref/scc/examples/language/Gemfile",
+        "Symlocation": "",
+        "Bytes": 17,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Gleam",
+    "Bytes": 294,
+    "CodeBytes": 0,
+    "Lines": 17,
+    "Code": 15,
+    "Comment": 0,
+    "Blank": 2,
+    "Complexity": 6,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Gleam",
+        "PossibleLanguages": [
+          "Gleam"
+        ],
+        "Filename": "gleam.gleam",
+        "Extension": "gleam",
+        "Location": "ref/scc/examples/language/gleam.gleam",
+        "Symlocation": "",
+        "Bytes": 294,
+        "Lines": 17,
+        "Code": 15,
+        "Comment": 0,
+        "Blank": 2,
+        "Complexity": 6,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Go",
+    "Bytes": 165,
+    "CodeBytes": 0,
+    "Lines": 19,
+    "Code": 7,
+    "Comment": 6,
+    "Blank": 6,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Go",
+        "PossibleLanguages": [
+          "Go"
+        ],
+        "Filename": "go.go",
+        "Extension": "go",
+        "Location": "ref/scc/examples/language/go.go",
+        "Symlocation": "",
+        "Bytes": 165,
+        "Lines": 19,
+        "Code": 7,
+        "Comment": 6,
+        "Blank": 6,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Go+",
+    "Bytes": 490,
+    "CodeBytes": 0,
+    "Lines": 37,
+    "Code": 31,
+    "Comment": 2,
+    "Blank": 4,
+    "Complexity": 8,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Go+",
+        "PossibleLanguages": [
+          "Go+"
+        ],
+        "Filename": "goplus.gop",
+        "Extension": "gop",
+        "Location": "ref/scc/examples/language/goplus.gop",
+        "Symlocation": "",
+        "Bytes": 490,
+        "Lines": 37,
+        "Code": 31,
+        "Comment": 2,
+        "Blank": 4,
+        "Complexity": 8,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Godot Scene",
+    "Bytes": 874,
+    "CodeBytes": 0,
+    "Lines": 24,
+    "Code": 17,
+    "Comment": 0,
+    "Blank": 7,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Godot Scene",
+        "PossibleLanguages": [
+          "Godot Scene"
+        ],
+        "Filename": "godot.tscn",
+        "Extension": "tscn",
+        "Location": "ref/scc/examples/language/godot.tscn",
+        "Symlocation": "",
+        "Bytes": 874,
+        "Lines": 24,
+        "Code": 17,
+        "Comment": 0,
+        "Blank": 7,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Goose",
+    "Bytes": 1456,
+    "CodeBytes": 0,
+    "Lines": 58,
+    "Code": 47,
+    "Comment": 6,
+    "Blank": 5,
+    "Complexity": 10,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Goose",
+        "PossibleLanguages": [
+          "Goose"
+        ],
+        "Filename": "goose.goose",
+        "Extension": "goose",
+        "Location": "ref/scc/examples/language/goose.goose",
+        "Symlocation": "",
+        "Bytes": 1456,
+        "Lines": 58,
+        "Code": 47,
+        "Comment": 6,
+        "Blank": 5,
+        "Complexity": 10,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "GraphQL",
+    "Bytes": 1156307,
+    "CodeBytes": 0,
+    "Lines": 61602,
+    "Code": 14681,
+    "Comment": 36963,
+    "Blank": 9958,
+    "Complexity": 1533,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "GraphQL",
+        "PossibleLanguages": [
+          "GraphQL"
+        ],
+        "Filename": "graphql.graphql",
+        "Extension": "graphql",
+        "Location": "ref/scc/examples/language/graphql.graphql",
+        "Symlocation": "",
+        "Bytes": 1156307,
+        "Lines": 61602,
+        "Code": 14681,
+        "Comment": 36963,
+        "Blank": 9958,
+        "Complexity": 1533,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Gremlin",
+    "Bytes": 978,
+    "CodeBytes": 0,
+    "Lines": 31,
+    "Code": 18,
+    "Comment": 9,
+    "Blank": 4,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Gremlin",
+        "PossibleLanguages": [
+          "Gremlin"
+        ],
+        "Filename": "gremlin.gremlin",
+        "Extension": "gremlin",
+        "Location": "ref/scc/examples/language/gremlin.gremlin",
+        "Symlocation": "",
+        "Bytes": 978,
+        "Lines": 31,
+        "Code": 18,
+        "Comment": 9,
+        "Blank": 4,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Gwion",
+    "Bytes": 596,
+    "CodeBytes": 0,
+    "Lines": 35,
+    "Code": 28,
+    "Comment": 0,
+    "Blank": 7,
+    "Complexity": 7,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Gwion",
+        "PossibleLanguages": [
+          "Gwion"
+        ],
+        "Filename": "gwion.gw",
+        "Extension": "gw",
+        "Location": "ref/scc/examples/language/gwion.gw",
+        "Symlocation": "",
+        "Bytes": 596,
+        "Lines": 35,
+        "Code": 28,
+        "Comment": 0,
+        "Blank": 7,
+        "Complexity": 7,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "HAML",
+    "Bytes": 245,
+    "CodeBytes": 0,
+    "Lines": 14,
+    "Code": 10,
+    "Comment": 1,
+    "Blank": 3,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "HAML",
+        "PossibleLanguages": [
+          "HAML"
+        ],
+        "Filename": "haml.haml",
+        "Extension": "haml",
+        "Location": "ref/scc/examples/language/haml.haml",
+        "Symlocation": "",
+        "Bytes": 245,
+        "Lines": 14,
+        "Code": 10,
+        "Comment": 1,
+        "Blank": 3,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "HCL",
+    "Bytes": 4305,
+    "CodeBytes": 0,
+    "Lines": 134,
+    "Code": 76,
+    "Comment": 45,
+    "Blank": 13,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "HCL",
+        "PossibleLanguages": [
+          "HCL"
+        ],
+        "Filename": "hcl.hcl",
+        "Extension": "hcl",
+        "Location": "ref/scc/examples/language/hcl.hcl",
+        "Symlocation": "",
+        "Bytes": 4305,
+        "Lines": 134,
+        "Code": 76,
+        "Comment": 45,
+        "Blank": 13,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Hare",
+    "Bytes": 608,
+    "CodeBytes": 0,
+    "Lines": 39,
+    "Code": 30,
+    "Comment": 1,
+    "Blank": 8,
+    "Complexity": 7,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Hare",
+        "PossibleLanguages": [
+          "Hare"
+        ],
+        "Filename": "hare.ha",
+        "Extension": "ha",
+        "Location": "ref/scc/examples/language/hare.ha",
+        "Symlocation": "",
+        "Bytes": 608,
+        "Lines": 39,
+        "Code": 30,
+        "Comment": 1,
+        "Blank": 8,
+        "Complexity": 7,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Haskell",
+    "Bytes": 1479,
+    "CodeBytes": 0,
+    "Lines": 51,
+    "Code": 43,
+    "Comment": 0,
+    "Blank": 8,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Haskell",
+        "PossibleLanguages": [
+          "Haskell"
+        ],
+        "Filename": "haskell.hs",
+        "Extension": "hs",
+        "Location": "ref/scc/examples/language/haskell.hs",
+        "Symlocation": "",
+        "Bytes": 1479,
+        "Lines": 51,
+        "Code": 43,
+        "Comment": 0,
+        "Blank": 8,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "IBM i DDS",
+    "Bytes": 171,
+    "CodeBytes": 0,
+    "Lines": 4,
+    "Code": 3,
+    "Comment": 1,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "IBM i DDS",
+        "PossibleLanguages": [
+          "IBM i DDS"
+        ],
+        "Filename": "display.dspf",
+        "Extension": "dspf",
+        "Location": "ref/scc/examples/language/display.dspf",
+        "Symlocation": "",
+        "Bytes": 171,
+        "Lines": 4,
+        "Code": 3,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "IEC61131-3",
+    "Bytes": 113,
+    "CodeBytes": 0,
+    "Lines": 6,
+    "Code": 6,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "IEC61131-3",
+        "PossibleLanguages": [
+          "IEC61131-3"
+        ],
+        "Filename": "iec61131.s7dcl",
+        "Extension": "s7dcl",
+        "Location": "ref/scc/examples/language/iec61131.s7dcl",
+        "Symlocation": "",
+        "Bytes": 113,
+        "Lines": 6,
+        "Code": 6,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "INI",
+    "Bytes": 226,
+    "CodeBytes": 0,
+    "Lines": 10,
+    "Code": 7,
+    "Comment": 2,
+    "Blank": 1,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "INI",
+        "PossibleLanguages": [
+          "INI"
+        ],
+        "Filename": "ini.ini",
+        "Extension": "ini",
+        "Location": "ref/scc/examples/language/ini.ini",
+        "Symlocation": "",
+        "Bytes": 226,
+        "Lines": 10,
+        "Code": 7,
+        "Comment": 2,
+        "Blank": 1,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "JCL",
+    "Bytes": 813,
+    "CodeBytes": 0,
+    "Lines": 20,
+    "Code": 15,
+    "Comment": 5,
+    "Blank": 0,
+    "Complexity": 7,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "JCL",
+        "PossibleLanguages": [
+          "JCL"
+        ],
+        "Filename": "jcl.jcl",
+        "Extension": "jcl",
+        "Location": "ref/scc/examples/language/jcl.jcl",
+        "Symlocation": "",
+        "Bytes": 813,
+        "Lines": 20,
+        "Code": 15,
+        "Comment": 5,
+        "Blank": 0,
+        "Complexity": 7,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "JSON5",
+    "Bytes": 376,
+    "CodeBytes": 0,
+    "Lines": 13,
+    "Code": 11,
+    "Comment": 2,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "JSON5",
+        "PossibleLanguages": [
+          "JSON5"
+        ],
+        "Filename": "kitchen-sink.json5",
+        "Extension": "json5",
+        "Location": "ref/scc/examples/language/kitchen-sink.json5",
+        "Symlocation": "",
+        "Bytes": 376,
+        "Lines": 13,
+        "Code": 11,
+        "Comment": 2,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "JSONC",
+    "Bytes": 96,
+    "CodeBytes": 0,
+    "Lines": 9,
+    "Code": 3,
+    "Comment": 6,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "JSONC",
+        "PossibleLanguages": [
+          "JSONC"
+        ],
+        "Filename": "jsonc.jsonc",
+        "Extension": "jsonc",
+        "Location": "ref/scc/examples/language/jsonc.jsonc",
+        "Symlocation": "",
+        "Bytes": 96,
+        "Lines": 9,
+        "Code": 3,
+        "Comment": 6,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Java",
+    "Bytes": 6137,
+    "CodeBytes": 0,
+    "Lines": 186,
+    "Code": 117,
+    "Comment": 31,
+    "Blank": 38,
+    "Complexity": 26,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Java",
+        "PossibleLanguages": [
+          "Java"
+        ],
+        "Filename": "test.java",
+        "Extension": "java",
+        "Location": "ref/scc/examples/language/test.java",
+        "Symlocation": "",
+        "Bytes": 6137,
+        "Lines": 186,
+        "Code": 117,
+        "Comment": 31,
+        "Blank": 38,
+        "Complexity": 26,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "JavaScript",
+    "Bytes": 402,
+    "CodeBytes": 0,
+    "Lines": 24,
+    "Code": 20,
+    "Comment": 0,
+    "Blank": 4,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "JavaScript",
+        "PossibleLanguages": [
+          "JavaScript"
+        ],
+        "Filename": "javascript.js",
+        "Extension": "js",
+        "Location": "ref/scc/examples/language/javascript.js",
+        "Symlocation": "",
+        "Bytes": 402,
+        "Lines": 24,
+        "Code": 20,
+        "Comment": 0,
+        "Blank": 4,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Jsonnet",
+    "Bytes": 559,
+    "CodeBytes": 0,
+    "Lines": 40,
+    "Code": 29,
+    "Comment": 5,
+    "Blank": 6,
+    "Complexity": 3,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Jsonnet",
+        "PossibleLanguages": [
+          "Jsonnet"
+        ],
+        "Filename": "jsonnet.jsonnet",
+        "Extension": "jsonnet",
+        "Location": "ref/scc/examples/language/jsonnet.jsonnet",
+        "Symlocation": "",
+        "Bytes": 559,
+        "Lines": 40,
+        "Code": 29,
+        "Comment": 5,
+        "Blank": 6,
+        "Complexity": 3,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Korn Shell",
+    "Bytes": 6,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 1,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Korn Shell",
+        "PossibleLanguages": [
+          "Korn Shell"
+        ],
+        "Filename": ".kshrc",
+        "Extension": ".kshrc",
+        "Location": "ref/scc/examples/language/.kshrc",
+        "Symlocation": "",
+        "Bytes": 6,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Kotlin",
+    "Bytes": 1154,
+    "CodeBytes": 0,
+    "Lines": 51,
+    "Code": 39,
+    "Comment": 4,
+    "Blank": 8,
+    "Complexity": 8,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Kotlin",
+        "PossibleLanguages": [
+          "Kotlin"
+        ],
+        "Filename": "kotlin.kt",
+        "Extension": "kt",
+        "Location": "ref/scc/examples/language/kotlin.kt",
+        "Symlocation": "",
+        "Bytes": 1154,
+        "Lines": 51,
+        "Code": 39,
+        "Comment": 4,
+        "Blank": 8,
+        "Complexity": 8,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Koto",
+    "Bytes": 315,
+    "CodeBytes": 0,
+    "Lines": 17,
+    "Code": 13,
+    "Comment": 0,
+    "Blank": 4,
+    "Complexity": 4,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Koto",
+        "PossibleLanguages": [
+          "Koto"
+        ],
+        "Filename": "koto.koto",
+        "Extension": "koto",
+        "Location": "ref/scc/examples/language/koto.koto",
+        "Symlocation": "",
+        "Bytes": 315,
+        "Lines": 17,
+        "Code": 13,
+        "Comment": 0,
+        "Blank": 4,
+        "Complexity": 4,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "LALRPOP",
+    "Bytes": 859,
+    "CodeBytes": 0,
+    "Lines": 36,
+    "Code": 26,
+    "Comment": 3,
+    "Blank": 7,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "LALRPOP",
+        "PossibleLanguages": [
+          "LALRPOP"
+        ],
+        "Filename": "lalrpop.lalrpop",
+        "Extension": "lalrpop",
+        "Location": "ref/scc/examples/language/lalrpop.lalrpop",
+        "Symlocation": "",
+        "Bytes": 859,
+        "Lines": 36,
+        "Code": 26,
+        "Comment": 3,
+        "Blank": 7,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "LLVM IR",
+    "Bytes": 119,
+    "CodeBytes": 0,
+    "Lines": 5,
+    "Code": 4,
+    "Comment": 1,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "LLVM IR",
+        "PossibleLanguages": [
+          "LLVM IR"
+        ],
+        "Filename": "llvmir.ll",
+        "Extension": "ll",
+        "Location": "ref/scc/examples/language/llvmir.ll",
+        "Symlocation": "",
+        "Bytes": 119,
+        "Lines": 5,
+        "Code": 4,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "License",
+    "Bytes": 0,
+    "CodeBytes": 0,
+    "Lines": 0,
+    "Code": 0,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "License",
+        "PossibleLanguages": [
+          "License"
+        ],
+        "Filename": "license",
+        "Extension": "license",
+        "Location": "ref/scc/examples/language/license",
+        "Symlocation": "",
+        "Bytes": 0,
+        "Lines": 0,
+        "Code": 0,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Liquid",
+    "Bytes": 849,
+    "CodeBytes": 0,
+    "Lines": 37,
+    "Code": 21,
+    "Comment": 11,
+    "Blank": 5,
+    "Complexity": 8,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Liquid",
+        "PossibleLanguages": [
+          "Liquid"
+        ],
+        "Filename": "liquid.liquid",
+        "Extension": "liquid",
+        "Location": "ref/scc/examples/language/liquid.liquid",
+        "Symlocation": "",
+        "Bytes": 849,
+        "Lines": 37,
+        "Code": 21,
+        "Comment": 11,
+        "Blank": 5,
+        "Complexity": 8,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "LiveScript",
+    "Bytes": 824,
+    "CodeBytes": 0,
+    "Lines": 52,
+    "Code": 22,
+    "Comment": 9,
+    "Blank": 21,
+    "Complexity": 7,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "LiveScript",
+        "PossibleLanguages": [
+          "LiveScript"
+        ],
+        "Filename": "livescript.ls",
+        "Extension": "ls",
+        "Location": "ref/scc/examples/language/livescript.ls",
+        "Symlocation": "",
+        "Bytes": 824,
+        "Lines": 52,
+        "Code": 22,
+        "Comment": 9,
+        "Blank": 21,
+        "Complexity": 7,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Lua",
+    "Bytes": 221,
+    "CodeBytes": 0,
+    "Lines": 15,
+    "Code": 12,
+    "Comment": 1,
+    "Blank": 2,
+    "Complexity": 4,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Lua",
+        "PossibleLanguages": [
+          "Lua"
+        ],
+        "Filename": "lua.lua",
+        "Extension": "lua",
+        "Location": "ref/scc/examples/language/lua.lua",
+        "Symlocation": "",
+        "Bytes": 221,
+        "Lines": 15,
+        "Code": 12,
+        "Comment": 1,
+        "Blank": 2,
+        "Complexity": 4,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Luau",
+    "Bytes": 281,
+    "CodeBytes": 0,
+    "Lines": 16,
+    "Code": 13,
+    "Comment": 1,
+    "Blank": 2,
+    "Complexity": 4,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Luau",
+        "PossibleLanguages": [
+          "Luau"
+        ],
+        "Filename": "luau.luau",
+        "Extension": "luau",
+        "Location": "ref/scc/examples/language/luau.luau",
+        "Symlocation": "",
+        "Bytes": 281,
+        "Lines": 16,
+        "Code": 13,
+        "Comment": 1,
+        "Blank": 2,
+        "Complexity": 4,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Luna",
+    "Bytes": 502,
+    "CodeBytes": 0,
+    "Lines": 23,
+    "Code": 17,
+    "Comment": 1,
+    "Blank": 5,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Luna",
+        "PossibleLanguages": [
+          "Luna"
+        ],
+        "Filename": "luna.luna",
+        "Extension": "luna",
+        "Location": "ref/scc/examples/language/luna.luna",
+        "Symlocation": "",
+        "Bytes": 502,
+        "Lines": 23,
+        "Code": 17,
+        "Comment": 1,
+        "Blank": 5,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "MLIR",
+    "Bytes": 2503,
+    "CodeBytes": 0,
+    "Lines": 68,
+    "Code": 49,
+    "Comment": 9,
+    "Blank": 10,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "MLIR",
+        "PossibleLanguages": [
+          "MLIR"
+        ],
+        "Filename": "MLIR.mlir",
+        "Extension": "mlir",
+        "Location": "ref/scc/examples/language/MLIR.mlir",
+        "Symlocation": "",
+        "Bytes": 2503,
+        "Lines": 68,
+        "Code": 49,
+        "Comment": 9,
+        "Blank": 10,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Metal",
+    "Bytes": 8053,
+    "CodeBytes": 0,
+    "Lines": 401,
+    "Code": 123,
+    "Comment": 45,
+    "Blank": 233,
+    "Complexity": 1,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Metal",
+        "PossibleLanguages": [
+          "Metal"
+        ],
+        "Filename": "metal.metal",
+        "Extension": "metal",
+        "Location": "ref/scc/examples/language/metal.metal",
+        "Symlocation": "",
+        "Bytes": 8053,
+        "Lines": 401,
+        "Code": 123,
+        "Comment": 45,
+        "Blank": 233,
+        "Complexity": 1,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Mojo",
+    "Bytes": 923,
+    "CodeBytes": 0,
+    "Lines": 30,
+    "Code": 21,
+    "Comment": 3,
+    "Blank": 6,
+    "Complexity": 5,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Mojo",
+        "PossibleLanguages": [
+          "Mojo"
+        ],
+        "Filename": "mojo.mojo",
+        "Extension": "mojo",
+        "Location": "ref/scc/examples/language/mojo.mojo",
+        "Symlocation": "",
+        "Bytes": 923,
+        "Lines": 30,
+        "Code": 21,
+        "Comment": 3,
+        "Blank": 6,
+        "Complexity": 5,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Monkey C",
+    "Bytes": 1764,
+    "CodeBytes": 0,
+    "Lines": 74,
+    "Code": 62,
+    "Comment": 0,
+    "Blank": 12,
+    "Complexity": 12,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Monkey C",
+        "PossibleLanguages": [
+          "Monkey C"
+        ],
+        "Filename": "HassIQApp.mc",
+        "Extension": "mc",
+        "Location": "ref/scc/examples/language/HassIQApp.mc",
+        "Symlocation": "",
+        "Bytes": 1764,
+        "Lines": 74,
+        "Code": 62,
+        "Comment": 0,
+        "Blank": 12,
+        "Complexity": 12,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Moonbit",
+    "Bytes": 410,
+    "CodeBytes": 0,
+    "Lines": 16,
+    "Code": 13,
+    "Comment": 3,
+    "Blank": 0,
+    "Complexity": 4,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Moonbit",
+        "PossibleLanguages": [
+          "Moonbit"
+        ],
+        "Filename": "moonbit.mbt",
+        "Extension": "mbt",
+        "Location": "ref/scc/examples/language/moonbit.mbt",
+        "Symlocation": "",
+        "Bytes": 410,
+        "Lines": 16,
+        "Code": 13,
+        "Comment": 3,
+        "Blank": 0,
+        "Complexity": 4,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Move",
+    "Bytes": 754,
+    "CodeBytes": 0,
+    "Lines": 32,
+    "Code": 26,
+    "Comment": 3,
+    "Blank": 3,
+    "Complexity": 8,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Move",
+        "PossibleLanguages": [
+          "Move"
+        ],
+        "Filename": "move.move",
+        "Extension": "move",
+        "Location": "ref/scc/examples/language/move.move",
+        "Symlocation": "",
+        "Bytes": 754,
+        "Lines": 32,
+        "Code": 26,
+        "Comment": 3,
+        "Blank": 3,
+        "Complexity": 8,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Nature",
+    "Bytes": 906,
+    "CodeBytes": 0,
+    "Lines": 37,
+    "Code": 25,
+    "Comment": 2,
+    "Blank": 10,
+    "Complexity": 5,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Nature",
+        "PossibleLanguages": [
+          "Nature"
+        ],
+        "Filename": "nature.n",
+        "Extension": "n",
+        "Location": "ref/scc/examples/language/nature.n",
+        "Symlocation": "",
+        "Bytes": 906,
+        "Lines": 37,
+        "Code": 25,
+        "Comment": 2,
+        "Blank": 10,
+        "Complexity": 5,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Nushell",
+    "Bytes": 514,
+    "CodeBytes": 0,
+    "Lines": 22,
+    "Code": 18,
+    "Comment": 2,
+    "Blank": 2,
+    "Complexity": 3,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Nushell",
+        "PossibleLanguages": [
+          "Nushell"
+        ],
+        "Filename": "docker.nu",
+        "Extension": "nu",
+        "Location": "ref/scc/examples/language/docker.nu",
+        "Symlocation": "",
+        "Bytes": 514,
+        "Lines": 22,
+        "Code": 18,
+        "Comment": 2,
+        "Blank": 2,
+        "Complexity": 3,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "OpenQASM",
+    "Bytes": 2684,
+    "CodeBytes": 0,
+    "Lines": 89,
+    "Code": 58,
+    "Comment": 21,
+    "Blank": 10,
+    "Complexity": 14,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "OpenQASM",
+        "PossibleLanguages": [
+          "OpenQASM"
+        ],
+        "Filename": "qasm.qasm",
+        "Extension": "qasm",
+        "Location": "ref/scc/examples/language/qasm.qasm",
+        "Symlocation": "",
+        "Bytes": 2684,
+        "Lines": 89,
+        "Code": 58,
+        "Comment": 21,
+        "Blank": 10,
+        "Complexity": 14,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "OpenTofu",
+    "Bytes": 589,
+    "CodeBytes": 0,
+    "Lines": 31,
+    "Code": 18,
+    "Comment": 6,
+    "Blank": 7,
+    "Complexity": 23,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "OpenTofu",
+        "PossibleLanguages": [
+          "OpenTofu"
+        ],
+        "Filename": "test.tofu",
+        "Extension": "tofu",
+        "Location": "ref/scc/examples/language/test.tofu",
+        "Symlocation": "",
+        "Bytes": 589,
+        "Lines": 31,
+        "Code": 18,
+        "Comment": 6,
+        "Blank": 7,
+        "Complexity": 23,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "PHP",
+    "Bytes": 1020,
+    "CodeBytes": 0,
+    "Lines": 48,
+    "Code": 33,
+    "Comment": 5,
+    "Blank": 10,
+    "Complexity": 3,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "PHP",
+        "PossibleLanguages": [
+          "PHP"
+        ],
+        "Filename": "php.php",
+        "Extension": "php",
+        "Location": "ref/scc/examples/language/php.php",
+        "Symlocation": "",
+        "Bytes": 1020,
+        "Lines": 48,
+        "Code": 33,
+        "Comment": 5,
+        "Blank": 10,
+        "Complexity": 3,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "POML",
+    "Bytes": 567,
+    "CodeBytes": 0,
+    "Lines": 11,
+    "Code": 8,
+    "Comment": 1,
+    "Blank": 2,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "POML",
+        "PossibleLanguages": [
+          "POML"
+        ],
+        "Filename": "POML.poml",
+        "Extension": "poml",
+        "Location": "ref/scc/examples/language/POML.poml",
+        "Symlocation": "",
+        "Bytes": 567,
+        "Lines": 11,
+        "Code": 8,
+        "Comment": 1,
+        "Blank": 2,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Patch",
+    "Bytes": 1190,
+    "CodeBytes": 0,
+    "Lines": 49,
+    "Code": 49,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Patch",
+        "PossibleLanguages": [
+          "Patch"
+        ],
+        "Filename": "patch.diff",
+        "Extension": "diff",
+        "Location": "ref/scc/examples/language/patch.diff",
+        "Symlocation": "",
+        "Bytes": 1190,
+        "Lines": 49,
+        "Code": 49,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Perl",
+    "Bytes": 140,
+    "CodeBytes": 0,
+    "Lines": 8,
+    "Code": 6,
+    "Comment": 1,
+    "Blank": 1,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Perl",
+        "PossibleLanguages": [
+          "Perl"
+        ],
+        "Filename": "perl.pl",
+        "Extension": "pl",
+        "Location": "ref/scc/examples/language/perl.pl",
+        "Symlocation": "",
+        "Bytes": 140,
+        "Lines": 8,
+        "Code": 6,
+        "Comment": 1,
+        "Blank": 1,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Pkl",
+    "Bytes": 1340,
+    "CodeBytes": 0,
+    "Lines": 39,
+    "Code": 11,
+    "Comment": 21,
+    "Blank": 7,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Pkl",
+        "PossibleLanguages": [
+          "Pkl"
+        ],
+        "Filename": "pkl.pkl",
+        "Extension": "pkl",
+        "Location": "ref/scc/examples/language/pkl.pkl",
+        "Symlocation": "",
+        "Bytes": 1340,
+        "Lines": 39,
+        "Code": 11,
+        "Comment": 21,
+        "Blank": 7,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Plain Text",
+    "Bytes": 24,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 1,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Plain Text",
+        "PossibleLanguages": [
+          "Plain Text"
+        ],
+        "Filename": "plain.txt",
+        "Extension": "txt",
+        "Location": "ref/scc/examples/language/plain.txt",
+        "Symlocation": "",
+        "Bytes": 24,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "PostScript",
+    "Bytes": 655,
+    "CodeBytes": 0,
+    "Lines": 18,
+    "Code": 15,
+    "Comment": 2,
+    "Blank": 1,
+    "Complexity": 4,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "PostScript",
+        "PossibleLanguages": [
+          "PostScript"
+        ],
+        "Filename": "PostScript.ps",
+        "Extension": "ps",
+        "Location": "ref/scc/examples/language/PostScript.ps",
+        "Symlocation": "",
+        "Bytes": 655,
+        "Lines": 18,
+        "Code": 15,
+        "Comment": 2,
+        "Blank": 1,
+        "Complexity": 4,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "ProGuard",
+    "Bytes": 421,
+    "CodeBytes": 0,
+    "Lines": 12,
+    "Code": 6,
+    "Comment": 4,
+    "Blank": 2,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "ProGuard",
+        "PossibleLanguages": [
+          "ProGuard",
+          "Prolog"
+        ],
+        "Filename": "proguard-rules.pro",
+        "Extension": "pro",
+        "Location": "ref/scc/examples/language/proguard-rules.pro",
+        "Symlocation": "",
+        "Bytes": 421,
+        "Lines": 12,
+        "Code": 6,
+        "Comment": 4,
+        "Blank": 2,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Python",
+    "Bytes": 139,
+    "CodeBytes": 0,
+    "Lines": 8,
+    "Code": 5,
+    "Comment": 1,
+    "Blank": 2,
+    "Complexity": 3,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": "python.py",
+        "Extension": "py",
+        "Location": "ref/scc/examples/language/python.py",
+        "Symlocation": "",
+        "Bytes": 139,
+        "Lines": 8,
+        "Code": 5,
+        "Comment": 1,
+        "Blank": 2,
+        "Complexity": 3,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Q#",
+    "Bytes": 750,
+    "CodeBytes": 0,
+    "Lines": 31,
+    "Code": 23,
+    "Comment": 2,
+    "Blank": 6,
+    "Complexity": 5,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Q#",
+        "PossibleLanguages": [
+          "Q#"
+        ],
+        "Filename": "qsharp.qs",
+        "Extension": "qs",
+        "Location": "ref/scc/examples/language/qsharp.qs",
+        "Symlocation": "",
+        "Bytes": 750,
+        "Lines": 31,
+        "Code": 23,
+        "Comment": 2,
+        "Blank": 6,
+        "Complexity": 5,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Qt Translation Source",
+    "Bytes": 737,
+    "CodeBytes": 0,
+    "Lines": 22,
+    "Code": 22,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Qt Translation Source",
+        "PossibleLanguages": [
+          "Qt Translation Source",
+          "TypeScript"
+        ],
+        "Filename": "qt_translation_source.ts",
+        "Extension": "ts",
+        "Location": "ref/scc/examples/language/qt_translation_source.ts",
+        "Symlocation": "",
+        "Bytes": 737,
+        "Lines": 22,
+        "Code": 22,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "R",
+    "Bytes": 188,
+    "CodeBytes": 0,
+    "Lines": 12,
+    "Code": 8,
+    "Comment": 1,
+    "Blank": 3,
+    "Complexity": 4,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "R",
+        "PossibleLanguages": [
+          "R"
+        ],
+        "Filename": "rscript.r",
+        "Extension": "r",
+        "Location": "ref/scc/examples/language/rscript.r",
+        "Symlocation": "",
+        "Bytes": 188,
+        "Lines": 12,
+        "Code": 8,
+        "Comment": 1,
+        "Blank": 3,
+        "Complexity": 4,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "RAML",
+    "Bytes": 1252,
+    "CodeBytes": 0,
+    "Lines": 48,
+    "Code": 46,
+    "Comment": 1,
+    "Blank": 1,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "RAML",
+        "PossibleLanguages": [
+          "RAML"
+        ],
+        "Filename": "raml.raml",
+        "Extension": "raml",
+        "Location": "ref/scc/examples/language/raml.raml",
+        "Symlocation": "",
+        "Bytes": 1252,
+        "Lines": 48,
+        "Code": 46,
+        "Comment": 1,
+        "Blank": 1,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "RON",
+    "Bytes": 686,
+    "CodeBytes": 0,
+    "Lines": 39,
+    "Code": 31,
+    "Comment": 3,
+    "Blank": 5,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "RON",
+        "PossibleLanguages": [
+          "RON"
+        ],
+        "Filename": "RON.ron",
+        "Extension": "ron",
+        "Location": "ref/scc/examples/language/RON.ron",
+        "Symlocation": "",
+        "Bytes": 686,
+        "Lines": 39,
+        "Code": 31,
+        "Comment": 3,
+        "Blank": 5,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "RPG",
+    "Bytes": 112,
+    "CodeBytes": 0,
+    "Lines": 3,
+    "Code": 1,
+    "Comment": 1,
+    "Blank": 1,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "RPG",
+        "PossibleLanguages": [
+          "RPG"
+        ],
+        "Filename": "fixed.rpg",
+        "Extension": "rpg",
+        "Location": "ref/scc/examples/language/fixed.rpg",
+        "Symlocation": "",
+        "Bytes": 112,
+        "Lines": 3,
+        "Code": 1,
+        "Comment": 1,
+        "Blank": 1,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Racket",
+    "Bytes": 3480,
+    "CodeBytes": 0,
+    "Lines": 107,
+    "Code": 91,
+    "Comment": 2,
+    "Blank": 14,
+    "Complexity": 33,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Racket",
+        "PossibleLanguages": [
+          "Racket"
+        ],
+        "Filename": "racket.rkt",
+        "Extension": "rkt",
+        "Location": "ref/scc/examples/language/racket.rkt",
+        "Symlocation": "",
+        "Bytes": 3480,
+        "Lines": 107,
+        "Code": 91,
+        "Comment": 2,
+        "Blank": 14,
+        "Complexity": 33,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Rakefile",
+    "Bytes": 18,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 1,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Rakefile",
+        "PossibleLanguages": [
+          "Rakefile"
+        ],
+        "Filename": "Rakefile",
+        "Extension": "Rakefile",
+        "Location": "ref/scc/examples/language/Rakefile",
+        "Symlocation": "",
+        "Bytes": 18,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Rebol",
+    "Bytes": 2939,
+    "CodeBytes": 0,
+    "Lines": 108,
+    "Code": 105,
+    "Comment": 2,
+    "Blank": 1,
+    "Complexity": 11,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Rebol",
+        "PossibleLanguages": [
+          "Rebol"
+        ],
+        "Filename": "rebol.reb",
+        "Extension": "reb",
+        "Location": "ref/scc/examples/language/rebol.reb",
+        "Symlocation": "",
+        "Bytes": 2939,
+        "Lines": 108,
+        "Code": 105,
+        "Comment": 2,
+        "Blank": 1,
+        "Complexity": 11,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Redscript",
+    "Bytes": 2570,
+    "CodeBytes": 0,
+    "Lines": 84,
+    "Code": 51,
+    "Comment": 24,
+    "Blank": 9,
+    "Complexity": 12,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Redscript",
+        "PossibleLanguages": [
+          "Redscript"
+        ],
+        "Filename": "redscript.reds",
+        "Extension": "reds",
+        "Location": "ref/scc/examples/language/redscript.reds",
+        "Symlocation": "",
+        "Bytes": 2570,
+        "Lines": 84,
+        "Code": 51,
+        "Comment": 24,
+        "Blank": 9,
+        "Complexity": 12,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Rich Text Format",
+    "Bytes": 2086,
+    "CodeBytes": 0,
+    "Lines": 18,
+    "Code": 17,
+    "Comment": 0,
+    "Blank": 1,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Rich Text Format",
+        "PossibleLanguages": [
+          "Rich Text Format"
+        ],
+        "Filename": "rtf.rtf",
+        "Extension": "rtf",
+        "Location": "ref/scc/examples/language/rtf.rtf",
+        "Symlocation": "",
+        "Bytes": 2086,
+        "Lines": 18,
+        "Code": 17,
+        "Comment": 0,
+        "Blank": 1,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Roc",
+    "Bytes": 958,
+    "CodeBytes": 0,
+    "Lines": 40,
+    "Code": 27,
+    "Comment": 6,
+    "Blank": 7,
+    "Complexity": 13,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Roc",
+        "PossibleLanguages": [
+          "Roc"
+        ],
+        "Filename": "roc.roc",
+        "Extension": "roc",
+        "Location": "ref/scc/examples/language/roc.roc",
+        "Symlocation": "",
+        "Bytes": 958,
+        "Lines": 40,
+        "Code": 27,
+        "Comment": 6,
+        "Blank": 7,
+        "Complexity": 13,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Ruby",
+    "Bytes": 910,
+    "CodeBytes": 0,
+    "Lines": 53,
+    "Code": 39,
+    "Comment": 3,
+    "Blank": 11,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Ruby",
+        "PossibleLanguages": [
+          "Ruby"
+        ],
+        "Filename": "ruby.rb",
+        "Extension": "rb",
+        "Location": "ref/scc/examples/language/ruby.rb",
+        "Symlocation": "",
+        "Bytes": 910,
+        "Lines": 53,
+        "Code": 39,
+        "Comment": 3,
+        "Blank": 11,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Rust",
+    "Bytes": 1440,
+    "CodeBytes": 0,
+    "Lines": 55,
+    "Code": 39,
+    "Comment": 8,
+    "Blank": 8,
+    "Complexity": 4,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Rust",
+        "PossibleLanguages": [
+          "Rust"
+        ],
+        "Filename": "rust.rs",
+        "Extension": "rs",
+        "Location": "ref/scc/examples/language/rust.rs",
+        "Symlocation": "",
+        "Bytes": 1440,
+        "Lines": 55,
+        "Code": 39,
+        "Comment": 8,
+        "Blank": 8,
+        "Complexity": 4,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "SQLRPGLE",
+    "Bytes": 124,
+    "CodeBytes": 0,
+    "Lines": 6,
+    "Code": 4,
+    "Comment": 2,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "SQLRPGLE",
+        "PossibleLanguages": [
+          "SQLRPGLE"
+        ],
+        "Filename": "embedded.sqlrpgle",
+        "Extension": "sqlrpgle",
+        "Location": "ref/scc/examples/language/embedded.sqlrpgle",
+        "Symlocation": "",
+        "Bytes": 124,
+        "Lines": 6,
+        "Code": 4,
+        "Comment": 2,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Scala",
+    "Bytes": 1071,
+    "CodeBytes": 0,
+    "Lines": 48,
+    "Code": 35,
+    "Comment": 4,
+    "Blank": 9,
+    "Complexity": 9,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Scala",
+        "PossibleLanguages": [
+          "Scala"
+        ],
+        "Filename": "scala.scala",
+        "Extension": "scala",
+        "Location": "ref/scc/examples/language/scala.scala",
+        "Symlocation": "",
+        "Bytes": 1071,
+        "Lines": 48,
+        "Code": 35,
+        "Comment": 4,
+        "Blank": 9,
+        "Complexity": 9,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Scallop",
+    "Bytes": 762,
+    "CodeBytes": 0,
+    "Lines": 24,
+    "Code": 14,
+    "Comment": 6,
+    "Blank": 4,
+    "Complexity": 5,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Scallop",
+        "PossibleLanguages": [
+          "IEC61131-3",
+          "Scallop"
+        ],
+        "Filename": "scallop.scl",
+        "Extension": "scl",
+        "Location": "ref/scc/examples/language/scallop.scl",
+        "Symlocation": "",
+        "Bytes": 762,
+        "Lines": 24,
+        "Code": 14,
+        "Comment": 6,
+        "Blank": 4,
+        "Complexity": 5,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Seed7",
+    "Bytes": 460,
+    "CodeBytes": 0,
+    "Lines": 25,
+    "Code": 20,
+    "Comment": 3,
+    "Blank": 2,
+    "Complexity": 8,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Seed7",
+        "PossibleLanguages": [
+          "Seed7"
+        ],
+        "Filename": "seed7.sd7",
+        "Extension": "sd7",
+        "Location": "ref/scc/examples/language/seed7.sd7",
+        "Symlocation": "",
+        "Bytes": 460,
+        "Lines": 25,
+        "Code": 20,
+        "Comment": 3,
+        "Blank": 2,
+        "Complexity": 8,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Shell",
+    "Bytes": 7,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 1,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Shell",
+        "PossibleLanguages": [
+          "Shell"
+        ],
+        "Filename": ".tcshrc",
+        "Extension": ".tcshrc",
+        "Location": "ref/scc/examples/language/.tcshrc",
+        "Symlocation": "",
+        "Bytes": 7,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Sieve",
+    "Bytes": 5941,
+    "CodeBytes": 0,
+    "Lines": 192,
+    "Code": 164,
+    "Comment": 14,
+    "Blank": 14,
+    "Complexity": 47,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Sieve",
+        "PossibleLanguages": [
+          "Sieve"
+        ],
+        "Filename": "test.sieve",
+        "Extension": "sieve",
+        "Location": "ref/scc/examples/language/test.sieve",
+        "Symlocation": "",
+        "Bytes": 5941,
+        "Lines": 192,
+        "Code": 164,
+        "Comment": 14,
+        "Blank": 14,
+        "Complexity": 47,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Slang",
+    "Bytes": 274,
+    "CodeBytes": 0,
+    "Lines": 15,
+    "Code": 8,
+    "Comment": 5,
+    "Blank": 2,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Slang",
+        "PossibleLanguages": [
+          "Slang"
+        ],
+        "Filename": "slang.slang",
+        "Extension": "slang",
+        "Location": "ref/scc/examples/language/slang.slang",
+        "Symlocation": "",
+        "Bytes": 274,
+        "Lines": 15,
+        "Code": 8,
+        "Comment": 5,
+        "Blank": 2,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Slint",
+    "Bytes": 3035,
+    "CodeBytes": 0,
+    "Lines": 72,
+    "Code": 65,
+    "Comment": 2,
+    "Blank": 5,
+    "Complexity": 9,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Slint",
+        "PossibleLanguages": [
+          "Slint"
+        ],
+        "Filename": "slint.slint",
+        "Extension": "slint",
+        "Location": "ref/scc/examples/language/slint.slint",
+        "Symlocation": "",
+        "Bytes": 3035,
+        "Lines": 72,
+        "Code": 65,
+        "Comment": 2,
+        "Blank": 5,
+        "Complexity": 9,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Smalltalk",
+    "Bytes": 1615,
+    "CodeBytes": 0,
+    "Lines": 81,
+    "Code": 57,
+    "Comment": 3,
+    "Blank": 21,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Smalltalk",
+        "PossibleLanguages": [
+          "Smalltalk"
+        ],
+        "Filename": "smalltalk.cs.st",
+        "Extension": "cs.st",
+        "Location": "ref/scc/examples/language/smalltalk.cs.st",
+        "Symlocation": "",
+        "Bytes": 1615,
+        "Lines": 81,
+        "Code": 57,
+        "Comment": 3,
+        "Blank": 21,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Snakemake",
+    "Bytes": 1368,
+    "CodeBytes": 0,
+    "Lines": 67,
+    "Code": 44,
+    "Comment": 10,
+    "Blank": 13,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Snakemake",
+        "PossibleLanguages": [
+          "Snakemake"
+        ],
+        "Filename": "snakefile.smk",
+        "Extension": "smk",
+        "Location": "ref/scc/examples/language/snakefile.smk",
+        "Symlocation": "",
+        "Bytes": 1368,
+        "Lines": 67,
+        "Code": 44,
+        "Comment": 10,
+        "Blank": 13,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Stan",
+    "Bytes": 5682,
+    "CodeBytes": 0,
+    "Lines": 141,
+    "Code": 123,
+    "Comment": 15,
+    "Blank": 3,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Stan",
+        "PossibleLanguages": [
+          "Stan"
+        ],
+        "Filename": "stan.stan",
+        "Extension": "stan",
+        "Location": "ref/scc/examples/language/stan.stan",
+        "Symlocation": "",
+        "Bytes": 5682,
+        "Lines": 141,
+        "Code": 123,
+        "Comment": 15,
+        "Blank": 3,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Swift",
+    "Bytes": 1064,
+    "CodeBytes": 0,
+    "Lines": 52,
+    "Code": 38,
+    "Comment": 4,
+    "Blank": 10,
+    "Complexity": 4,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Swift",
+        "PossibleLanguages": [
+          "Swift"
+        ],
+        "Filename": "swift.swift",
+        "Extension": "swift",
+        "Location": "ref/scc/examples/language/swift.swift",
+        "Symlocation": "",
+        "Bytes": 1064,
+        "Lines": 52,
+        "Code": 38,
+        "Comment": 4,
+        "Blank": 10,
+        "Complexity": 4,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Systemd",
+    "Bytes": 277,
+    "CodeBytes": 0,
+    "Lines": 15,
+    "Code": 11,
+    "Comment": 2,
+    "Blank": 2,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Systemd",
+        "PossibleLanguages": [
+          "Systemd"
+        ],
+        "Filename": "systemd.service",
+        "Extension": "service",
+        "Location": "ref/scc/examples/language/systemd.service",
+        "Symlocation": "",
+        "Bytes": 277,
+        "Lines": 15,
+        "Code": 11,
+        "Comment": 2,
+        "Blank": 2,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "TOML",
+    "Bytes": 553,
+    "CodeBytes": 0,
+    "Lines": 40,
+    "Code": 28,
+    "Comment": 3,
+    "Blank": 9,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "TOML",
+        "PossibleLanguages": [
+          "TOML"
+        ],
+        "Filename": "TOML.toml",
+        "Extension": "toml",
+        "Location": "ref/scc/examples/language/TOML.toml",
+        "Symlocation": "",
+        "Bytes": 553,
+        "Lines": 40,
+        "Code": 28,
+        "Comment": 3,
+        "Blank": 9,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "TOON",
+    "Bytes": 1731,
+    "CodeBytes": 0,
+    "Lines": 65,
+    "Code": 65,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "TOON",
+        "PossibleLanguages": [
+          "TOON"
+        ],
+        "Filename": "TOON.toon",
+        "Extension": "toon",
+        "Location": "ref/scc/examples/language/TOON.toon",
+        "Symlocation": "",
+        "Bytes": 1731,
+        "Lines": 65,
+        "Code": 65,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "TTCN-3",
+    "Bytes": 1361,
+    "CodeBytes": 0,
+    "Lines": 61,
+    "Code": 38,
+    "Comment": 15,
+    "Blank": 8,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "TTCN-3",
+        "PossibleLanguages": [
+          "TTCN-3"
+        ],
+        "Filename": "ttcn.ttcn",
+        "Extension": "ttcn",
+        "Location": "ref/scc/examples/language/ttcn.ttcn",
+        "Symlocation": "",
+        "Bytes": 1361,
+        "Lines": 61,
+        "Code": 38,
+        "Comment": 15,
+        "Blank": 8,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Tact",
+    "Bytes": 380,
+    "CodeBytes": 0,
+    "Lines": 20,
+    "Code": 12,
+    "Comment": 4,
+    "Blank": 4,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Tact",
+        "PossibleLanguages": [
+          "Tact"
+        ],
+        "Filename": "tact.tact",
+        "Extension": "tact",
+        "Location": "ref/scc/examples/language/tact.tact",
+        "Symlocation": "",
+        "Bytes": 380,
+        "Lines": 20,
+        "Code": 12,
+        "Comment": 4,
+        "Blank": 4,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Teal",
+    "Bytes": 213,
+    "CodeBytes": 0,
+    "Lines": 15,
+    "Code": 9,
+    "Comment": 6,
+    "Blank": 0,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Teal",
+        "PossibleLanguages": [
+          "Teal"
+        ],
+        "Filename": "teal.teal",
+        "Extension": "teal",
+        "Location": "ref/scc/examples/language/teal.teal",
+        "Symlocation": "",
+        "Bytes": 213,
+        "Lines": 15,
+        "Code": 9,
+        "Comment": 6,
+        "Blank": 0,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Templ",
+    "Bytes": 123,
+    "CodeBytes": 0,
+    "Lines": 9,
+    "Code": 8,
+    "Comment": 0,
+    "Blank": 1,
+    "Complexity": 1,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Templ",
+        "PossibleLanguages": [
+          "Templ"
+        ],
+        "Filename": "component.templ",
+        "Extension": "templ",
+        "Location": "ref/scc/examples/language/component.templ",
+        "Symlocation": "",
+        "Bytes": 123,
+        "Lines": 9,
+        "Code": 8,
+        "Comment": 0,
+        "Blank": 1,
+        "Complexity": 1,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Tera",
+    "Bytes": 264,
+    "CodeBytes": 0,
+    "Lines": 8,
+    "Code": 8,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 4,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Tera",
+        "PossibleLanguages": [
+          "Tera"
+        ],
+        "Filename": "tera.tera",
+        "Extension": "tera",
+        "Location": "ref/scc/examples/language/tera.tera",
+        "Symlocation": "",
+        "Bytes": 264,
+        "Lines": 8,
+        "Code": 8,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 4,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Terraform",
+    "Bytes": 589,
+    "CodeBytes": 0,
+    "Lines": 31,
+    "Code": 18,
+    "Comment": 6,
+    "Blank": 7,
+    "Complexity": 23,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Terraform",
+        "PossibleLanguages": [
+          "Terraform"
+        ],
+        "Filename": "test.tf",
+        "Extension": "tf",
+        "Location": "ref/scc/examples/language/test.tf",
+        "Symlocation": "",
+        "Bytes": 589,
+        "Lines": 31,
+        "Code": 18,
+        "Comment": 6,
+        "Blank": 7,
+        "Complexity": 23,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Textile",
+    "Bytes": 167,
+    "CodeBytes": 0,
+    "Lines": 9,
+    "Code": 1,
+    "Comment": 6,
+    "Blank": 2,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Textile",
+        "PossibleLanguages": [
+          "Textile"
+        ],
+        "Filename": "textile.textile",
+        "Extension": "textile",
+        "Location": "ref/scc/examples/language/textile.textile",
+        "Symlocation": "",
+        "Bytes": 167,
+        "Lines": 9,
+        "Code": 1,
+        "Comment": 6,
+        "Blank": 2,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Txtar",
+    "Bytes": 70,
+    "CodeBytes": 0,
+    "Lines": 6,
+    "Code": 5,
+    "Comment": 0,
+    "Blank": 1,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Txtar",
+        "PossibleLanguages": [
+          "Txtar"
+        ],
+        "Filename": "txtar.txtar",
+        "Extension": "txtar",
+        "Location": "ref/scc/examples/language/txtar.txtar",
+        "Symlocation": "",
+        "Bytes": 70,
+        "Lines": 6,
+        "Code": 5,
+        "Comment": 0,
+        "Blank": 1,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "TypeScript",
+    "Bytes": 130,
+    "CodeBytes": 0,
+    "Lines": 9,
+    "Code": 7,
+    "Comment": 0,
+    "Blank": 2,
+    "Complexity": 1,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "TypeScript",
+        "PossibleLanguages": [
+          "Qt Translation Source",
+          "TypeScript"
+        ],
+        "Filename": "typescript.ts",
+        "Extension": "ts",
+        "Location": "ref/scc/examples/language/typescript.ts",
+        "Symlocation": "",
+        "Bytes": 130,
+        "Lines": 9,
+        "Code": 7,
+        "Comment": 0,
+        "Blank": 2,
+        "Complexity": 1,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "TypeSpec",
+    "Bytes": 264,
+    "CodeBytes": 0,
+    "Lines": 19,
+    "Code": 15,
+    "Comment": 0,
+    "Blank": 4,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "TypeSpec",
+        "PossibleLanguages": [
+          "TypeSpec"
+        ],
+        "Filename": "typespec.tsp",
+        "Extension": "tsp",
+        "Location": "ref/scc/examples/language/typespec.tsp",
+        "Symlocation": "",
+        "Bytes": 264,
+        "Lines": 19,
+        "Code": 15,
+        "Comment": 0,
+        "Blank": 4,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Typst",
+    "Bytes": 437,
+    "CodeBytes": 0,
+    "Lines": 16,
+    "Code": 9,
+    "Comment": 3,
+    "Blank": 4,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Typst",
+        "PossibleLanguages": [
+          "Typst"
+        ],
+        "Filename": "typst.typ",
+        "Extension": "typ",
+        "Location": "ref/scc/examples/language/typst.typ",
+        "Symlocation": "",
+        "Bytes": 437,
+        "Lines": 16,
+        "Code": 9,
+        "Comment": 3,
+        "Blank": 4,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Up",
+    "Bytes": 1453,
+    "CodeBytes": 0,
+    "Lines": 51,
+    "Code": 25,
+    "Comment": 18,
+    "Blank": 8,
+    "Complexity": 1,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Up",
+        "PossibleLanguages": [
+          "Up"
+        ],
+        "Filename": "up.up",
+        "Extension": "up",
+        "Location": "ref/scc/examples/language/up.up",
+        "Symlocation": "",
+        "Bytes": 1453,
+        "Lines": 51,
+        "Code": 25,
+        "Comment": 18,
+        "Blank": 8,
+        "Complexity": 1,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Vala",
+    "Bytes": 507,
+    "CodeBytes": 0,
+    "Lines": 20,
+    "Code": 18,
+    "Comment": 1,
+    "Blank": 1,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Vala",
+        "PossibleLanguages": [
+          "Vala"
+        ],
+        "Filename": "vala.vala",
+        "Extension": "vala",
+        "Location": "ref/scc/examples/language/vala.vala",
+        "Symlocation": "",
+        "Bytes": 507,
+        "Lines": 20,
+        "Code": 18,
+        "Comment": 1,
+        "Blank": 1,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Vim Script",
+    "Bytes": 358,
+    "CodeBytes": 0,
+    "Lines": 20,
+    "Code": 15,
+    "Comment": 2,
+    "Blank": 3,
+    "Complexity": 1,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Vim Script",
+        "PossibleLanguages": [
+          "Vim Script"
+        ],
+        "Filename": "vim.vim",
+        "Extension": "vim",
+        "Location": "ref/scc/examples/language/vim.vim",
+        "Symlocation": "",
+        "Bytes": 358,
+        "Lines": 20,
+        "Code": 15,
+        "Comment": 2,
+        "Blank": 3,
+        "Complexity": 1,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Web Services Description Language",
+    "Bytes": 19,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 1,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Web Services Description Language",
+        "PossibleLanguages": [
+          "Web Services Description Language"
+        ],
+        "Filename": "wsdl.wsdl",
+        "Extension": "wsdl",
+        "Location": "ref/scc/examples/language/wsdl.wsdl",
+        "Symlocation": "",
+        "Bytes": 19,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "WebGPU Enhanced Shading Language",
+    "Bytes": 539,
+    "CodeBytes": 0,
+    "Lines": 20,
+    "Code": 12,
+    "Comment": 5,
+    "Blank": 3,
+    "Complexity": 1,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "WebGPU Enhanced Shading Language",
+        "PossibleLanguages": [
+          "WebGPU Enhanced Shading Language"
+        ],
+        "Filename": "wesl.wesl",
+        "Extension": "wesl",
+        "Location": "ref/scc/examples/language/wesl.wesl",
+        "Symlocation": "",
+        "Bytes": 539,
+        "Lines": 20,
+        "Code": 12,
+        "Comment": 5,
+        "Blank": 3,
+        "Complexity": 1,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "WebGPU Shading Language",
+    "Bytes": 855,
+    "CodeBytes": 0,
+    "Lines": 34,
+    "Code": 25,
+    "Comment": 5,
+    "Blank": 4,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "WebGPU Shading Language",
+        "PossibleLanguages": [
+          "WebGPU Shading Language"
+        ],
+        "Filename": "wgsl.wgsl",
+        "Extension": "wgsl",
+        "Location": "ref/scc/examples/language/wgsl.wgsl",
+        "Symlocation": "",
+        "Bytes": 855,
+        "Lines": 34,
+        "Code": 25,
+        "Comment": 5,
+        "Blank": 4,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Windows Resource-Definition Script",
+    "Bytes": 1888,
+    "CodeBytes": 0,
+    "Lines": 51,
+    "Code": 39,
+    "Comment": 6,
+    "Blank": 6,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Windows Resource-Definition Script",
+        "PossibleLanguages": [
+          "Windows Resource-Definition Script"
+        ],
+        "Filename": "version.rc",
+        "Extension": "rc",
+        "Location": "ref/scc/examples/language/version.rc",
+        "Symlocation": "",
+        "Bytes": 1888,
+        "Lines": 51,
+        "Code": 39,
+        "Comment": 6,
+        "Blank": 6,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Wren",
+    "Bytes": 3544,
+    "CodeBytes": 0,
+    "Lines": 188,
+    "Code": 125,
+    "Comment": 37,
+    "Blank": 26,
+    "Complexity": 8,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Wren",
+        "PossibleLanguages": [
+          "Wren"
+        ],
+        "Filename": "syntax.wren",
+        "Extension": "wren",
+        "Location": "ref/scc/examples/language/syntax.wren",
+        "Symlocation": "",
+        "Bytes": 3544,
+        "Lines": 188,
+        "Code": 125,
+        "Comment": 37,
+        "Blank": 26,
+        "Complexity": 8,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "XHTML",
+    "Bytes": 350,
+    "CodeBytes": 0,
+    "Lines": 12,
+    "Code": 11,
+    "Comment": 1,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "XHTML",
+        "PossibleLanguages": [
+          "XHTML"
+        ],
+        "Filename": "xhtml.xhtml",
+        "Extension": "xhtml",
+        "Location": "ref/scc/examples/language/xhtml.xhtml",
+        "Symlocation": "",
+        "Bytes": 350,
+        "Lines": 12,
+        "Code": 11,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "XML Schema",
+    "Bytes": 9,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 1,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "XML Schema",
+        "PossibleLanguages": [
+          "XML Schema"
+        ],
+        "Filename": "xmlschema.xsd",
+        "Extension": "xsd",
+        "Location": "ref/scc/examples/language/xmlschema.xsd",
+        "Symlocation": "",
+        "Bytes": 9,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "XMake",
+    "Bytes": 740,
+    "CodeBytes": 0,
+    "Lines": 38,
+    "Code": 25,
+    "Comment": 2,
+    "Blank": 11,
+    "Complexity": 5,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "XMake",
+        "PossibleLanguages": [
+          "XMake"
+        ],
+        "Filename": "xmake.lua",
+        "Extension": "xmake.lua",
+        "Location": "ref/scc/examples/language/xmake.lua",
+        "Symlocation": "",
+        "Bytes": 740,
+        "Lines": 38,
+        "Code": 25,
+        "Comment": 2,
+        "Blank": 11,
+        "Complexity": 5,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "YAML",
+    "Bytes": 4685,
+    "CodeBytes": 0,
+    "Lines": 149,
+    "Code": 116,
+    "Comment": 1,
+    "Blank": 32,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "YAML",
+        "PossibleLanguages": [
+          "CloudFormation (YAML)",
+          "YAML"
+        ],
+        "Filename": "yaml.yml",
+        "Extension": "yml",
+        "Location": "ref/scc/examples/language/yaml.yml",
+        "Symlocation": "",
+        "Bytes": 4685,
+        "Lines": 149,
+        "Code": 116,
+        "Comment": 1,
+        "Blank": 32,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Yarn",
+    "Bytes": 825,
+    "CodeBytes": 0,
+    "Lines": 30,
+    "Code": 26,
+    "Comment": 0,
+    "Blank": 4,
+    "Complexity": 6,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Yarn",
+        "PossibleLanguages": [
+          "Yarn"
+        ],
+        "Filename": "Sally.yarn",
+        "Extension": "yarn",
+        "Location": "ref/scc/examples/language/Sally.yarn",
+        "Symlocation": "",
+        "Bytes": 825,
+        "Lines": 30,
+        "Code": 26,
+        "Comment": 0,
+        "Blank": 4,
+        "Complexity": 6,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Zen C",
+    "Bytes": 690,
+    "CodeBytes": 0,
+    "Lines": 28,
+    "Code": 24,
+    "Comment": 1,
+    "Blank": 3,
+    "Complexity": 4,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Zen C",
+        "PossibleLanguages": [
+          "Zen C"
+        ],
+        "Filename": "zenc.zc",
+        "Extension": "zc",
+        "Location": "ref/scc/examples/language/zenc.zc",
+        "Symlocation": "",
+        "Bytes": 690,
+        "Lines": 28,
+        "Code": 24,
+        "Comment": 1,
+        "Blank": 3,
+        "Complexity": 4,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Zig",
+    "Bytes": 307,
+    "CodeBytes": 0,
+    "Lines": 13,
+    "Code": 12,
+    "Comment": 0,
+    "Blank": 1,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Zig",
+        "PossibleLanguages": [
+          "Zig"
+        ],
+        "Filename": "zig.zig",
+        "Extension": "zig",
+        "Location": "ref/scc/examples/language/zig.zig",
+        "Symlocation": "",
+        "Bytes": 307,
+        "Lines": 13,
+        "Code": 12,
+        "Comment": 0,
+        "Blank": 1,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "ZoKrates",
+    "Bytes": 261,
+    "CodeBytes": 0,
+    "Lines": 16,
+    "Code": 9,
+    "Comment": 5,
+    "Blank": 2,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "ZoKrates",
+        "PossibleLanguages": [
+          "ZoKrates"
+        ],
+        "Filename": "zokrates.zok",
+        "Extension": "zok",
+        "Location": "ref/scc/examples/language/zokrates.zok",
+        "Symlocation": "",
+        "Bytes": 261,
+        "Lines": 16,
+        "Code": 9,
+        "Comment": 5,
+        "Blank": 2,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Zsh",
+    "Bytes": 6,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 1,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Zsh",
+        "PossibleLanguages": [
+          "Zsh"
+        ],
+        "Filename": ".zshrc",
+        "Extension": ".zshrc",
+        "Location": "ref/scc/examples/language/.zshrc",
+        "Symlocation": "",
+        "Bytes": 6,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "jq",
+    "Bytes": 878,
+    "CodeBytes": 0,
+    "Lines": 26,
+    "Code": 23,
+    "Comment": 1,
+    "Blank": 2,
+    "Complexity": 9,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "jq",
+        "PossibleLanguages": [
+          "jq"
+        ],
+        "Filename": "jq.jq",
+        "Extension": "jq",
+        "Location": "ref/scc/examples/language/jq.jq",
+        "Symlocation": "",
+        "Bytes": 878,
+        "Lines": 26,
+        "Code": 23,
+        "Comment": 1,
+        "Blank": 2,
+        "Complexity": 9,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "wenyan",
+    "Bytes": 476,
+    "CodeBytes": 0,
+    "Lines": 12,
+    "Code": 7,
+    "Comment": 1,
+    "Blank": 4,
+    "Complexity": 3,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "wenyan",
+        "PossibleLanguages": [
+          "wenyan"
+        ],
+        "Filename": "wenyan.wy",
+        "Extension": "wy",
+        "Location": "ref/scc/examples/language/wenyan.wy",
+        "Symlocation": "",
+        "Bytes": 476,
+        "Lines": 12,
+        "Code": 7,
+        "Comment": 1,
+        "Blank": 4,
+        "Complexity": 3,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  }
+]

@@ -1,0 +1,10 @@
+{
+  "expect_nonzero": true,
+  "oracle_returncode": 1,
+  "oracle_stdout_sample": [],
+  "oracle_stderr_sample": [
+    "Error: unknown flag: --definitely-not-a-real-scc-flag",
+    "Usage:",
+    "  scc [flags] [files or directories]"
+  ]
+}

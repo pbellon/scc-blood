@@ -1,0 +1,442 @@
+[
+  {
+    "Name": "JavaScript (min)",
+    "Bytes": 796847,
+    "CodeBytes": 0,
+    "Lines": 201,
+    "Code": 174,
+    "Comment": 27,
+    "Blank": 0,
+    "Complexity": 2990,
+    "Count": 11,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "JavaScript (min)",
+        "PossibleLanguages": [
+          "JavaScript"
+        ],
+        "Filename": "0-941d61979b9396d94f06.js",
+        "Extension": "js",
+        "Location": "ref/scc/examples/minified/0-941d61979b9396d94f06.js",
+        "Symlocation": "",
+        "Bytes": 18376,
+        "Lines": 2,
+        "Code": 1,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 77,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": true,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "JavaScript (min)",
+        "PossibleLanguages": [
+          "JavaScript"
+        ],
+        "Filename": "1-fa6e7d2ffea9ee90c8d8.js",
+        "Extension": "js",
+        "Location": "ref/scc/examples/minified/1-fa6e7d2ffea9ee90c8d8.js",
+        "Symlocation": "",
+        "Bytes": 15128,
+        "Lines": 2,
+        "Code": 1,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 9,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": true,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "JavaScript (min)",
+        "PossibleLanguages": [
+          "JavaScript"
+        ],
+        "Filename": "app-5cddf2000f4491a89a40.js",
+        "Extension": "js",
+        "Location": "ref/scc/examples/minified/app-5cddf2000f4491a89a40.js",
+        "Symlocation": "",
+        "Bytes": 390917,
+        "Lines": 2,
+        "Code": 1,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 1647,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": true,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "JavaScript (min)",
+        "PossibleLanguages": [
+          "JavaScript"
+        ],
+        "Filename": "bootstrap.bundle.min.js",
+        "Extension": "js",
+        "Location": "ref/scc/examples/minified/bootstrap.bundle.min.js",
+        "Symlocation": "",
+        "Bytes": 78635,
+        "Lines": 7,
+        "Code": 1,
+        "Comment": 6,
+        "Blank": 0,
+        "Complexity": 194,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": true,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "JavaScript (min)",
+        "PossibleLanguages": [
+          "JavaScript"
+        ],
+        "Filename": "bootstrap.min.js",
+        "Extension": "js",
+        "Location": "ref/scc/examples/minified/bootstrap.min.js",
+        "Symlocation": "",
+        "Bytes": 58072,
+        "Lines": 7,
+        "Code": 1,
+        "Comment": 6,
+        "Blank": 0,
+        "Complexity": 146,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": true,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "JavaScript (min)",
+        "PossibleLanguages": [
+          "JavaScript"
+        ],
+        "Filename": "component---src-pages-index-tsx-65151e9f2f564e3fe49c.js",
+        "Extension": "js",
+        "Location": "ref/scc/examples/minified/component---src-pages-index-tsx-65151e9f2f564e3fe49c.js",
+        "Symlocation": "",
+        "Bytes": 11619,
+        "Lines": 2,
+        "Code": 1,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 4,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": true,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "JavaScript (min)",
+        "PossibleLanguages": [
+          "JavaScript"
+        ],
+        "Filename": "intercooler-1.2.1.min.js",
+        "Extension": "js",
+        "Location": "ref/scc/examples/minified/intercooler-1.2.1.min.js",
+        "Symlocation": "",
+        "Bytes": 31367,
+        "Lines": 2,
+        "Code": 1,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 85,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": true,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "JavaScript (min)",
+        "PossibleLanguages": [
+          "JavaScript"
+        ],
+        "Filename": "jquery-3.1.1.min.js",
+        "Extension": "js",
+        "Location": "ref/scc/examples/minified/jquery-3.1.1.min.js",
+        "Symlocation": "",
+        "Bytes": 86709,
+        "Lines": 4,
+        "Code": 3,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 351,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": true,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "JavaScript (min)",
+        "PossibleLanguages": [
+          "JavaScript"
+        ],
+        "Filename": "jquery.dataTables.min.js",
+        "Extension": "js",
+        "Location": "ref/scc/examples/minified/jquery.dataTables.min.js",
+        "Symlocation": "",
+        "Bytes": 82411,
+        "Lines": 166,
+        "Code": 162,
+        "Comment": 4,
+        "Blank": 0,
+        "Complexity": 412,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": true,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "JavaScript (min)",
+        "PossibleLanguages": [
+          "JavaScript"
+        ],
+        "Filename": "popper.min.js",
+        "Extension": "js",
+        "Location": "ref/scc/examples/minified/popper.min.js",
+        "Symlocation": "",
+        "Bytes": 21004,
+        "Lines": 5,
+        "Code": 1,
+        "Comment": 4,
+        "Blank": 0,
+        "Complexity": 50,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": true,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "JavaScript (min)",
+        "PossibleLanguages": [
+          "JavaScript"
+        ],
+        "Filename": "webpack-runtime-c6e0a1eee0c3fa087a21.js",
+        "Extension": "js",
+        "Location": "ref/scc/examples/minified/webpack-runtime-c6e0a1eee0c3fa087a21.js",
+        "Symlocation": "",
+        "Bytes": 2609,
+        "Lines": 2,
+        "Code": 1,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 15,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": true,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "CSS (min)",
+    "Bytes": 222167,
+    "CodeBytes": 0,
+    "Lines": 23,
+    "Code": 4,
+    "Comment": 19,
+    "Blank": 0,
+    "Complexity": 5,
+    "Count": 4,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "CSS (min)",
+        "PossibleLanguages": [
+          "CSS"
+        ],
+        "Filename": "bootstrap-grid.min.css",
+        "Extension": "css",
+        "Location": "ref/scc/examples/minified/bootstrap-grid.min.css",
+        "Symlocation": "",
+        "Bytes": 48488,
+        "Lines": 7,
+        "Code": 1,
+        "Comment": 6,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": true,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "CSS (min)",
+        "PossibleLanguages": [
+          "CSS"
+        ],
+        "Filename": "bootstrap-reboot.min.css",
+        "Extension": "css",
+        "Location": "ref/scc/examples/minified/bootstrap-reboot.min.css",
+        "Symlocation": "",
+        "Bytes": 4021,
+        "Lines": 8,
+        "Code": 1,
+        "Comment": 7,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": true,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "CSS (min)",
+        "PossibleLanguages": [
+          "CSS"
+        ],
+        "Filename": "bootstrap.min.css",
+        "Extension": "css",
+        "Location": "ref/scc/examples/minified/bootstrap.min.css",
+        "Symlocation": "",
+        "Bytes": 155758,
+        "Lines": 7,
+        "Code": 1,
+        "Comment": 6,
+        "Blank": 0,
+        "Complexity": 5,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": true,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "CSS (min)",
+        "PossibleLanguages": [
+          "CSS"
+        ],
+        "Filename": "jquery.dataTables.min.css",
+        "Extension": "css",
+        "Location": "ref/scc/examples/minified/jquery.dataTables.min.css",
+        "Symlocation": "",
+        "Bytes": 13900,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": true,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "C Header (gen)",
+    "Bytes": 8409,
+    "CodeBytes": 0,
+    "Lines": 235,
+    "Code": 167,
+    "Comment": 67,
+    "Blank": 1,
+    "Complexity": 17,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "C Header (gen)",
+        "PossibleLanguages": [
+          "C Header",
+          "C++ Header",
+          "Objective C"
+        ],
+        "Filename": "test.h",
+        "Extension": "h",
+        "Location": "ref/scc/examples/generated/test.h",
+        "Symlocation": "",
+        "Bytes": 8409,
+        "Lines": 235,
+        "Code": 167,
+        "Comment": 67,
+        "Blank": 1,
+        "Complexity": 17,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": true,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "C# (gen)",
+    "Bytes": 14923,
+    "CodeBytes": 0,
+    "Lines": 473,
+    "Code": 282,
+    "Comment": 130,
+    "Blank": 61,
+    "Complexity": 43,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "C# (gen)",
+        "PossibleLanguages": [
+          "C#"
+        ],
+        "Filename": "test.cs",
+        "Extension": "cs",
+        "Location": "ref/scc/examples/generated/test.cs",
+        "Symlocation": "",
+        "Bytes": 14923,
+        "Lines": 473,
+        "Code": 282,
+        "Comment": 130,
+        "Blank": 61,
+        "Complexity": 43,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": true,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "CustomSQL": {
+    "line_comment": ["--"],
+    "multi_line": [["/*", "*/"]],
+    "quotes": [{"start": "'", "end": "'"}],
+    "complexitychecks": ["WHEN", "AND"],
+    "extensions": ["sql"]
+  },
+  "MysteryText": {
+    "line_comment": ["line"],
+    "extensions": ["unknownext"]
+  }
+}

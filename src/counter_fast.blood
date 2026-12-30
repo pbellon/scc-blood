@@ -1,0 +1,2737 @@
+/// SIMD-accelerated specialized per-language fast scanners (shared engine + C-family).
+/// Pure safe Blood `0.0.25` ports of `ref/scc/processor/counters_{shared,go,rust,c,cpp,javascript,typescript,java,csharp}.go`
+/// plus bonus CSS fast scanner, accelerated with AVX2 `std.bytes.find_stop_nibble`, `find_byte2`, `find`, and `count_byte`.
+namespace scc_blood
+
+// ============================================================================
+// Constant Nibble LUTs & Identifier Classification Table (`.rodata`, 0 init cost)
+// ============================================================================
+
+/// High-nibble bitmask LUT for `std.bytes.find_stop_nibble`: bit `h` for ASCII `0x00..0x7F`, `0` for `>= 0x80`.
+const HI_NIBBLE_LUT: [u8; 16] = [
+    1u8, 2u8, 4u8, 8u8, 16u8, 32u8, 64u8, 128u8,
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+]
+
+/// ASCII identifier-continuation lookup (`[a-zA-Z0-9_]`), 1 byte load replacing 7 branch compares.
+const IDENT_CONTINUE_LUT: [u8; 256] = [
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    0u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8,
+    1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 0u8, 0u8, 0u8, 0u8, 1u8,
+    0u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8,
+    1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+    0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+]
+
+// Verified low-nibble LUTs (zero false positives across all 256 byte values).
+const LUT_GO_NOCOMP: [u8; 16] = [65u8, 0u8, 4u8, 0u8, 0u8, 0u8, 0u8, 4u8, 0u8, 0u8, 1u8, 0u8, 0u8, 0u8, 0u8, 4u8]
+const LUT_GO_FULL: [u8; 16] = [65u8, 0u8, 4u8, 0u8, 0u8, 0u8, 68u8, 196u8, 0u8, 0u8, 1u8, 0u8, 192u8, 8u8, 0u8, 4u8]
+const LUT_C_NOCOMP: [u8; 16] = [1u8, 0u8, 4u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 1u8, 0u8, 0u8, 0u8, 0u8, 4u8]
+const LUT_C_FULL: [u8; 16] = [1u8, 0u8, 4u8, 64u8, 0u8, 0u8, 68u8, 128u8, 0u8, 0u8, 1u8, 0u8, 192u8, 8u8, 0u8, 4u8]
+const LUT_CPP_FULL: [u8; 16] = [1u8, 0u8, 4u8, 0u8, 0u8, 0u8, 68u8, 128u8, 64u8, 128u8, 1u8, 0u8, 192u8, 8u8, 0u8, 4u8]
+const LUT_RUST_NOCOMP: [u8; 16] = [1u8, 0u8, 4u8, 0u8, 0u8, 0u8, 0u8, 4u8, 0u8, 0u8, 1u8, 0u8, 0u8, 0u8, 0u8, 4u8]
+const LUT_RUST_FULL: [u8; 16] = [129u8, 0u8, 4u8, 0u8, 0u8, 0u8, 68u8, 132u8, 64u8, 0u8, 1u8, 0u8, 192u8, 8u8, 0u8, 12u8]
+const LUT_JS_FULL: [u8; 16] = [65u8, 0u8, 4u8, 64u8, 0u8, 0u8, 68u8, 132u8, 0u8, 0u8, 1u8, 0u8, 192u8, 8u8, 0u8, 12u8]
+const LUT_TS_FULL: [u8; 16] = [65u8, 4u8, 4u8, 64u8, 0u8, 0u8, 68u8, 132u8, 0u8, 0u8, 1u8, 0u8, 192u8, 8u8, 0u8, 12u8]
+const LUT_JAVA_FULL: [u8; 16] = [1u8, 0u8, 4u8, 0u8, 0u8, 0u8, 68u8, 132u8, 64u8, 128u8, 1u8, 0u8, 192u8, 8u8, 0u8, 4u8]
+const LUT_CS_NOCOMP: [u8; 16] = [17u8, 0u8, 4u8, 0u8, 0u8, 0u8, 0u8, 4u8, 0u8, 0u8, 1u8, 0u8, 0u8, 0u8, 0u8, 4u8]
+const LUT_CS_FULL: [u8; 16] = [17u8, 0u8, 4u8, 0u8, 0u8, 0u8, 68u8, 132u8, 0u8, 0u8, 1u8, 0u8, 192u8, 8u8, 0u8, 4u8]
+const LUT_CSS_FULL: [u8; 16] = [1u8, 0u8, 4u8, 0u8, 0u8, 0u8, 68u8, 128u8, 0u8, 0u8, 1u8, 0u8, 192u8, 8u8, 0u8, 4u8]
+const LUT_PY_NOCOMP: [u8; 16] = [1u8, 0u8, 4u8, 4u8, 0u8, 0u8, 0u8, 4u8, 0u8, 0u8, 1u8, 0u8, 0u8, 0u8, 0u8, 0u8]
+const LUT_PY_FULL: [u8; 16] = [1u8, 0u8, 4u8, 4u8, 64u8, 0u8, 64u8, 132u8, 192u8, 128u8, 1u8, 0u8, 64u8, 0u8, 0u8, 64u8]
+const LUT_HTML_ONLY: [u8; 16] = [1u8, 0u8, 4u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 1u8, 0u8, 8u8, 0u8, 0u8, 0u8]
+const LUT_SH_NOCOMP: [u8; 16] = [1u8, 0u8, 4u8, 4u8, 0u8, 0u8, 0u8, 4u8, 0u8, 0u8, 1u8, 0u8, 8u8, 0u8, 0u8, 0u8]
+const LUT_SH_FULL: [u8; 16] = [1u8, 0u8, 4u8, 4u8, 0u8, 0u8, 68u8, 132u8, 0u8, 0u8, 1u8, 0u8, 200u8, 8u8, 0u8, 0u8]
+
+// ============================================================================
+// Register-Resident Tally, Stack Closer & Shared SIMD Primitives
+// ============================================================================
+
+/// Register-resident counters flushed once to `FileJob` at scanner exit (`counters_shared.go:45-67`).
+@derive(Copy)
+priv struct FastTally {
+    lines: i64 = 0
+    code: i64 = 0
+    comment: i64 = 0
+    blank: i64 = 0
+    complexity: i64 = 0
+    header_comment_count: i64 = 0
+    binary: bool = false
+    ignore_header_comments: bool = false
+    track_header_ranges: bool = false
+}
+
+/// Zero-allocation stack string closer (up to 24 bytes: covers C++ `R"delim(...)delim"` max 18B,
+/// Rust `r########"` max 9B, C# `"""""` 5B, Python `"""` 3B, and single-byte quotes).
+@derive(Copy)
+priv struct InlineCloser {
+    buf: [u8; 24]
+    len: u8
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn inline_closer_1(b: u8) -> InlineCloser {
+    let buf = [0u8; 24]
+    buf[0] = b
+    InlineCloser { buf, len: 1u8 }
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn inline_closer_2(b0: u8, b1: u8) -> InlineCloser {
+    let buf = [0u8; 24]
+    buf[0] = b0
+    buf[1] = b1
+    InlineCloser { buf, len: 2u8 }
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn inline_closer_repeat(b: u8, count: u8) -> InlineCloser {
+    let buf = [0u8; 24]
+    let n = count.to_u64()
+    for k in 0u64..n {
+        buf[k] = b
+    }
+    InlineCloser { buf, len: count }
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn inline_closer_rust_raw(hashes: u64) -> InlineCloser {
+    let buf = [0u8; 24]
+    buf[0] = '"'
+    for k in 0u64..hashes {
+        buf[k + 1] = '#'
+    }
+    InlineCloser { buf, len: (hashes + 1).to_u8() }
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn lut_contains(lo: [u8; 16], b: u8) -> bool {
+    (lo[(b & 15u8).to_u64()] & HI_NIBBLE_LUT[(b >> 4).to_u64()]) != 0
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_is_ident(b: u8) -> bool {
+    IDENT_CONTINUE_LUT[b.to_u64()] != 0
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_byte_before(content: [u8], index: u64, floor: u64) -> u8 {
+    if index <= floor { 0u8 } else { content[index - 1] }
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_word_starts_at(content: [u8], index: u64, floor: u64) -> bool {
+    index <= floor || IDENT_CONTINUE_LUT[content[index - 1].to_u64()] == 0
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_c_opens(content: [u8], index: u64) -> bool {
+    if index >= content.len() {
+        return false
+    }
+    let b = content[index]
+    b == ' ' || b == '('
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_brace_opens(content: [u8], index: u64) -> bool {
+    if index >= content.len() {
+        return false
+    }
+    let b = content[index]
+    b == ' ' || b == '{'
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_space_opens(content: [u8], index: u64) -> bool {
+    index < content.len() && content[index] == ' '
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_go_block_opens(content: [u8], index: u64) -> bool {
+    if index >= content.len() {
+        return false
+    }
+    let b = content[index]
+    b == ' ' || b == '(' || b == '{'
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_eq2(c: [u8], i: u64, b0: u8, b1: u8) -> bool {
+    i + 2 <= c.len() && c[i] == b0 && c[i + 1] == b1
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_eq3(c: [u8], i: u64, b0: u8, b1: u8, b2: u8) -> bool {
+    i + 3 <= c.len() && c[i] == b0 && c[i + 1] == b1 && c[i + 2] == b2
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_eq4(c: [u8], i: u64, b0: u8, b1: u8, b2: u8, b3: u8) -> bool {
+    i + 4 <= c.len() && c[i] == b0 && c[i + 1] == b1 && c[i + 2] == b2 && c[i + 3] == b3
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_eq5(c: [u8], i: u64, b0: u8, b1: u8, b2: u8, b3: u8, b4: u8) -> bool {
+    i + 5 <= c.len() && c[i] == b0 && c[i + 1] == b1 && c[i + 2] == b2 && c[i + 3] == b3 && c[i + 4] == b4
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_eq6(c: [u8], i: u64, b0: u8, b1: u8, b2: u8, b3: u8, b4: u8, b5: u8) -> bool {
+    i + 6 <= c.len()
+        && c[i] == b0 && c[i + 1] == b1 && c[i + 2] == b2
+        && c[i + 3] == b3 && c[i + 4] == b4 && c[i + 5] == b5
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_eq7(c: [u8], i: u64, b0: u8, b1: u8, b2: u8, b3: u8, b4: u8, b5: u8, b6: u8) -> bool {
+    i + 7 <= c.len()
+        && c[i] == b0 && c[i + 1] == b1 && c[i + 2] == b2
+        && c[i + 3] == b3 && c[i + 4] == b4 && c[i + 5] == b5 && c[i + 6] == b6
+}
+
+/// SWAR-accelerated leading-indentation skip (`counters_shared.go:257-264`).
+@overflow(wrap)
+@inline(always)
+priv fn fast_skip_blank_run(content: [u8], index: u64, end_point: u64) -> u64 {
+    let next = index + 1
+    if next + 8 <= end_point && content[next] == ' ' {
+        while next + 8 <= end_point && std.bytes.load_u64_le(content, next) == 0x2020202020202020u64 {
+            next += 8
+        }
+    }
+    while next < end_point && is_blank_run_byte(content[next]) {
+        next += 1
+    }
+    next
+}
+
+/// Exact Go `escapedAt` (`counters_shared.go:430-444`), stopping before `floor` (`j > floor`).
+@overflow(wrap)
+@inline(always)
+priv fn fast_escaped_at(content: [u8], index: u64, floor: u64) -> bool {
+    if index <= floor || content[index - 1] != '\\' {
+        return false
+    }
+    let escapes: u64 = 0
+    let j = index - 1
+    while j > floor {
+        if content[j] != '\\' {
+            break
+        }
+        escapes += 1
+        j -= 1
+    }
+    (escapes & 1u64) != 0
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_is_code_line_state(state: u8) -> bool {
+    state == S_CODE || state == S_STRING || state == S_COMMENT_CODE || state == S_MULTICOMMENT_CODE
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_reset_state(state: u8) -> u8 {
+    if state == S_DOC_STRING {
+        S_DOC_STRING
+    } else if state == S_MULTICOMMENT || state == S_MULTICOMMENT_CODE {
+        S_MULTICOMMENT
+    } else if state == S_STRING {
+        S_STRING
+    } else {
+        S_BLANK
+    }
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_tally_record_header(mut tally: FastTally, mut job: FileJob, line_start: u64, count: i64) {
+    if !tally.ignore_header_comments || tally.code != 0 || count <= 0 {
+        return
+    }
+    tally.header_comment_count += count
+    if tally.track_header_ranges {
+        let n = job.header_comment_ranges.len()
+        if n > 0 {
+            let prev = job.header_comment_ranges[n - 1]
+            if prev.start + prev.count == line_start {
+                job.header_comment_ranges[n - 1] = LineRange {
+                    start: prev.start,
+                    count: prev.count + count.to_u64(),
+                }
+                return
+            }
+        }
+        job.header_comment_ranges.push(LineRange { start: line_start, count: count.to_u64() })
+    }
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_tally_flush(tally: FastTally, mut job: FileJob) {
+    job.lines += tally.lines
+    job.code += tally.code
+    job.comment += tally.comment
+    job.blank += tally.blank
+    job.complexity += tally.complexity
+    job.header_comment_count += tally.header_comment_count
+    if tally.binary {
+        job.binary = true
+    }
+}
+
+/// Accounts `n` whole lines inside a bulk-jumped comment/docstring (`counters_shared.go:304-328`).
+@overflow(wrap)
+priv fn fast_bulk_lines(mut tally: FastTally, mut job: FileJob, state_in: u8, n: i64) -> u8 {
+    if n <= 0 {
+        return state_in
+    }
+    let state = state_in
+    tally.lines += n
+    if fast_is_code_line_state(state) {
+        tally.code += 1
+    } else {
+        fast_tally_record_header(mut tally, mut job, (tally.lines - n + 1).to_u64(), 1)
+        tally.comment += 1
+    }
+    state = fast_reset_state(state)
+    let rem = n - 1
+    if rem > 0 {
+        if fast_is_code_line_state(state) {
+            tally.code += rem
+        } else {
+            fast_tally_record_header(mut tally, mut job, (tally.lines - rem + 1).to_u64(), rem)
+            tally.comment += rem
+        }
+    }
+    state
+}
+
+/// Handles end-of-line accounting identically to `countLoopShared` (`counters_shared.go:643-669`).
+@overflow(wrap)
+@inline(always)
+priv fn fast_finish_line(
+    content: [u8],
+    index: u64,
+    state: u8,
+    splices: bool,
+    in_raw_string: bool,
+    mut tally: FastTally,
+    mut job: FileJob,
+) -> u8 {
+    tally.lines += 1
+    if state == S_CODE {
+        tally.code += 1
+        return S_BLANK
+    }
+    if state == S_STRING || state == S_COMMENT_CODE || state == S_MULTICOMMENT_CODE {
+        tally.code += 1
+        if splices {
+            return reset_line_state(state, ends_with_line_splice(content, index), in_raw_string)
+        }
+        return fast_reset_state(state)
+    }
+    if state == S_COMMENT || state == S_MULTICOMMENT || state == S_MULTICOMMENT_BLANK {
+        fast_tally_record_header(mut tally, mut job, tally.lines.to_u64(), 1)
+        tally.comment += 1
+        if splices {
+            return reset_line_state(state, ends_with_line_splice(content, index), in_raw_string)
+        }
+        return fast_reset_state(state)
+    }
+    if state == S_DOC_STRING {
+        fast_tally_record_header(mut tally, mut job, tally.lines.to_u64(), 1)
+        tally.comment += 1
+        return S_DOC_STRING
+    }
+    // S_BLANK
+    tally.blank += 1
+    S_BLANK
+}
+
+/// SIMD `find_byte2` string scanner for single-byte closers (`counters_shared.go:377-415`).
+@overflow(wrap)
+@inline(always)
+priv fn fast_string_state_1(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    floor: u64,
+    quote: u8,
+    ignore_escape: bool,
+) -> (u64, u8) {
+    if start_index >= end_point {
+        return (start_index, S_STRING)
+    }
+    let i = start_index
+    while i < end_point {
+        let hit = std.bytes.find_byte2(content, i, end_point, '\n', quote)
+        if hit == end_point {
+            return (end_point - 1, S_STRING)
+        }
+        if content[hit] == '\n' {
+            return (hit, S_STRING)
+        }
+        if ignore_escape || !fast_escaped_at(content, hit, floor) {
+            return (hit, S_CODE)
+        }
+        i = hit + 1
+    }
+    (end_point - 1, S_STRING)
+}
+
+/// Inline single-line string scan inside `code_state` for a 1-byte quote (`counters_shared.go:362-367`).
+@overflow(wrap)
+@inline(always)
+priv fn fast_inline_string_1(
+    content: [u8],
+    open: u64,
+    end_point: u64,
+    floor: u64,
+    quote: u8,
+    ignore_escape: bool,
+) -> (u64, u8) {
+    if open + 1 >= end_point {
+        return (open, S_STRING)
+    }
+    fast_string_state_1(content, open + 1, end_point, floor, quote, ignore_escape)
+}
+
+/// SIMD `find_byte2` string scanner for general `InlineCloser` (1..24 bytes, including C# `closer_runs_on`).
+@overflow(wrap)
+priv fn fast_string_state_closer(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    floor: u64,
+    closer: InlineCloser,
+    ignore_escape: bool,
+) -> (u64, u8) {
+    let clen = closer.len.to_u64()
+    if clen == 1 {
+        return fast_string_state_1(content, start_index, end_point, floor, closer.buf[0], ignore_escape)
+    }
+    if start_index >= end_point || clen == 0 {
+        return (start_index, S_STRING)
+    }
+    let first = closer.buf[0]
+    let cslice = closer.buf[..clen]
+    let i = start_index
+    while i < end_point {
+        let hit = std.bytes.find_byte2(content, i, end_point, '\n', first)
+        if hit == end_point {
+            return (end_point - 1, S_STRING)
+        }
+        if content[hit] == '\n' {
+            return (hit, S_STRING)
+        }
+        if (ignore_escape || !fast_escaped_at(content, hit, floor))
+            && hit + clen <= end_point
+            && std.bytes.eq(content[hit..(hit + clen)], cslice)
+        {
+            if ignore_escape && closer_runs_on(content, hit, end_point, cslice) {
+                i = hit + 1
+                continue
+            }
+            return (hit + clen - 1, S_CODE)
+        }
+        i = hit + 1
+    }
+    (end_point - 1, S_STRING)
+}
+
+/// Inline string scan inside `code_state` for a general `InlineCloser`.
+@overflow(wrap)
+@inline(always)
+priv fn fast_inline_string_closer(
+    content: [u8],
+    open: u64,
+    end_point: u64,
+    floor: u64,
+    closer: InlineCloser,
+    ignore_escape: bool,
+) -> (u64, u8) {
+    if open + 1 >= end_point {
+        return (open, S_STRING)
+    }
+    fast_string_state_closer(content, open + 1, end_point, floor, closer, ignore_escape)
+}
+
+/// Unterminated comment/docstring tail handler (`counters_shared.go:573-590`, O(N) guaranteed).
+@overflow(wrap)
+priv fn fast_comment_runs_out(
+    content: [u8],
+    index: u64,
+    end_point: u64,
+    state_in: u8,
+    newlines: i64,
+    mut tally: FastTally,
+    mut job: FileJob,
+) -> (u64, u8) {
+    if newlines == 0 {
+        let at = if index < end_point { end_point - 1 } else { index }
+        return (at, state_in)
+    }
+    let state = fast_bulk_lines(mut tally, mut job, state_in, newlines - 1)
+    let tail = content[index..end_point]
+    let last_nl = match std.bytes.rfind_byte(tail, '\n') {
+        .Some(rel) => index + rel,
+        .None => if index < end_point { end_point - 1 } else { index },
+    }
+    (last_nl, state)
+}
+
+/// Bulk SIMD block-comment jumper (`std.bytes.find` + `std.bytes.count_byte`, `counters_shared.go:458-486`).
+@overflow(wrap)
+priv fn fast_comment_state(
+    content: [u8],
+    index: u64,
+    end_point: u64,
+    state_in: u8,
+    closer: [u8],
+    mut tally: FastTally,
+    mut job: FileJob,
+) -> (u64, u8) {
+    if index >= end_point {
+        return (index, state_in)
+    }
+    let close_at = std.bytes.find(content, index, end_point, closer)
+    if close_at == end_point {
+        let newlines = std.bytes.count_byte(content[index..end_point], '\n').to_i64()
+        return fast_comment_runs_out(content, index, end_point, state_in, newlines, mut tally, mut job)
+    }
+    let newlines = std.bytes.count_byte(content[index..close_at], '\n').to_i64()
+    let state = fast_bulk_lines(mut tally, mut job, state_in, newlines)
+    let end_idx = close_at + closer.len() - 1
+    if state == S_MULTICOMMENT_CODE {
+        (end_idx, S_CODE)
+    } else {
+        (end_idx, S_MULTICOMMENT_BLANK)
+    }
+}
+
+/// Nested block-comment line scanner (`counters_shared.go:505-567`, closer wins on tie).
+@overflow(wrap)
+priv fn fast_nested_comment_state(
+    content: [u8],
+    index: u64,
+    end_point: u64,
+    state: u8,
+    depth_in: u64,
+) -> (u64, u8, u64) {
+    if index >= end_point {
+        return (index, state, depth_in)
+    }
+    let limit = std.bytes.find_byte(content, index, end_point, '\n')
+    let depth = depth_in
+    let i = index
+    loop () {
+        let close_at = std.bytes.find(content, i, limit, b"*/")
+        let open_at = std.bytes.find(content, i, limit, b"/*")
+        if open_at < limit && (close_at == limit || open_at < close_at) {
+            depth += 1
+            i = open_at + 2
+            continue
+        }
+        if close_at == limit {
+            break
+        }
+        depth -= 1
+        if depth == 0 {
+            let next_st = if state == S_MULTICOMMENT_CODE { S_CODE } else { S_MULTICOMMENT_BLANK }
+            return (close_at + 1, next_st, 0)
+        }
+        i = close_at + 2
+    }
+    if limit < end_point {
+        return (limit, state, depth)
+    }
+    if index < end_point {
+        return (end_point - 1, state, depth)
+    }
+    (index, state, depth)
+}
+
+/// Fast line-comment jump to `'\n'` or `end_point` (`counters_go.go:452-456`).
+@overflow(wrap)
+@inline(always)
+priv fn fast_line_comment_jump(content: [u8], index: u64, end_point: u64) -> u64 {
+    if index >= end_point {
+        return end_point
+    }
+    std.bytes.find_byte(content, index, end_point, '\n')
+}
+
+// ============================================================================
+// 1. Go Fast Scanner (`counters_go.go`)
+// ============================================================================
+
+@overflow(wrap)
+@inline(always)
+priv fn go_complexity_anchored(content: [u8], index: u64, floor: u64, b: u8) -> bool {
+    let prev = fast_byte_before(content, index, floor)
+    if b == 'f' {
+        if prev == 'i' {
+            return fast_word_starts_at(content, index - 1, floor) && fast_c_opens(content, index + 1)
+        }
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, 'o', 'r') && fast_go_block_opens(content, index + 3)
+    }
+    if b == 'l' {
+        if prev != 'e' {
+            return false
+        }
+        if fast_word_starts_at(content, index - 1, floor)
+            && fast_eq2(content, index + 1, 's', 'e')
+            && fast_brace_opens(content, index + 3)
+        {
+            return true
+        }
+        return index >= floor + 2
+            && fast_word_starts_at(content, index - 2, floor)
+            && fast_eq6(content, index - 2, 's', 'e', 'l', 'e', 'c', 't')
+            && fast_brace_opens(content, index + 4)
+    }
+    if b == '=' {
+        if prev != '=' && prev != '!' {
+            return false
+        }
+        return fast_word_starts_at(content, index - 1, floor) && fast_space_opens(content, index + 1)
+    }
+    if b == 'g' {
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, 'o', ' ')
+    }
+    if b == 'w' {
+        return prev == 's'
+            && fast_word_starts_at(content, index - 1, floor)
+            && fast_eq4(content, index + 1, 'i', 't', 'c', 'h')
+            && fast_go_block_opens(content, index + 5)
+    }
+    if b == '|' {
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, '|', ' ')
+    }
+    if b == '&' {
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, '&', ' ')
+    }
+    false
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn go_complexity_line_start(content: [u8], index: u64, b: u8) -> bool {
+    if b == 'f' {
+        fast_eq2(content, index + 1, 'o', 'r') && fast_go_block_opens(content, index + 3)
+    } else if b == 'g' {
+        fast_eq2(content, index + 1, 'o', ' ')
+    } else if b == '|' {
+        fast_eq2(content, index + 1, '|', ' ')
+    } else if b == '&' {
+        fast_eq2(content, index + 1, '&', ' ')
+    } else {
+        false
+    }
+}
+
+@overflow(wrap)
+priv fn go_code_state(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    floor: u64,
+    lut: [u8; 16],
+    disable_binary: bool,
+    mut tally: FastTally,
+) -> (u64, u8, u8, bool) {
+    let i = start_index
+    while i < end_point {
+        let at = std.bytes.find_stop_nibble(content, i, end_point, lut, HI_NIBBLE_LUT)
+        if at >= end_point {
+            break
+        }
+        i = at
+        let cur = content[i]
+        if cur == '\n' {
+            let next = fast_skip_blank_run(content, i, end_point)
+            if next + 1 >= end_point || lut_contains(LUT_GO_NOCOMP, content[next]) {
+                return (i, S_CODE, 0u8, false)
+            }
+            tally.lines += 1
+            tally.code += 1
+            i = next
+            continue
+        }
+        if cur == '"' || cur == '\'' || cur == '`' {
+            if fast_byte_before(content, i, floor) != '\\' {
+                let raw = cur == '`'
+                let (close_at, st) = fast_inline_string_1(content, i, end_point, floor, cur, raw)
+                if st == S_STRING {
+                    return (close_at, S_STRING, cur, raw)
+                }
+                i = close_at + 1
+                continue
+            }
+            i += 1
+            continue
+        }
+        if cur == '/' {
+            if i + 1 < content.len() {
+                let nxt = content[i + 1]
+                if nxt == '/' {
+                    return (i, S_COMMENT_CODE, 0u8, false)
+                }
+                if nxt == '*' {
+                    return (i + 1, S_MULTICOMMENT_CODE, 0u8, false)
+                }
+            }
+            i += 1
+            continue
+        }
+        if cur == 0u8 {
+            if is_binary_at(i, cur, disable_binary) {
+                tally.binary = true
+                return (i, S_CODE, 0u8, false)
+            }
+            i += 1
+            continue
+        }
+        if go_complexity_anchored(content, i, floor, cur) {
+            tally.complexity += 1
+        }
+        i += 1
+    }
+    let out_i = if start_index < end_point { end_point - 1 } else { start_index }
+    (out_i, S_CODE, 0u8, false)
+}
+
+@overflow(wrap)
+priv fn count_loop_go(
+    mut job: FileJob,
+    content: [u8],
+    bom_skip: u64,
+    end_point: u64,
+    cfg: Config,
+) -> bool {
+    let lut = if cfg.no_complexity { LUT_GO_NOCOMP } else { LUT_GO_FULL }
+    let no_comp = cfg.no_complexity
+    let disable_bin = cfg.disable_check_binary
+    let total = content.len()
+    let tally = FastTally {
+        ignore_header_comments: cfg.ignore_header_comments,
+        track_header_ranges: cfg.uloc_mode || cfg.max_mean,
+    }
+    let state = S_BLANK
+    let end_quote: u8 = '"'
+    let raw_quote = false
+
+    let index = bom_skip
+    while index < total {
+        let cur = content[index]
+        if index < end_point && is_blank_run_byte(cur) {
+            index = fast_skip_blank_run(content, index, end_point)
+            cur = content[index]
+        }
+        if !is_ws_byte(cur) {
+            if state == S_CODE {
+                let (ni, ns, q, r) = go_code_state(content, index, end_point, bom_skip, lut, disable_bin, mut tally)
+                index = ni
+                state = ns
+                if q != 0u8 {
+                    end_quote = q
+                    raw_quote = r
+                }
+            } else if state == S_STRING {
+                let (ni, ns) = fast_string_state_1(content, index, end_point, bom_skip, end_quote, raw_quote)
+                index = ni
+                state = ns
+            } else if state == S_COMMENT || state == S_COMMENT_CODE {
+                index = fast_line_comment_jump(content, index, end_point)
+            } else if state == S_MULTICOMMENT || state == S_MULTICOMMENT_CODE {
+                let (ni, ns) = fast_comment_state(content, index, end_point, state, b"*/", mut tally, mut job)
+                index = ni
+                state = ns
+            } else {
+                // S_BLANK / S_MULTICOMMENT_BLANK
+                state = S_CODE
+                if lut_contains(lut, cur) {
+                    if cur == '/' {
+                        if index + 1 < total {
+                            let nxt = content[index + 1]
+                            if nxt == '/' {
+                                state = S_COMMENT
+                            } else if nxt == '*' {
+                                index += 1
+                                state = S_MULTICOMMENT
+                            }
+                        }
+                    } else if cur == '"' || cur == '\'' || cur == '`' {
+                        if fast_byte_before(content, index, bom_skip) != '\\' {
+                            end_quote = cur
+                            raw_quote = cur == '`'
+                            state = S_STRING
+                        }
+                    } else if !no_comp && go_complexity_line_start(content, index, cur) {
+                        tally.complexity += 1
+                    }
+                }
+                if state == S_CODE && index + 1 < end_point {
+                    let (ni, ns, q, r) = go_code_state(content, index + 1, end_point, bom_skip, lut, disable_bin, mut tally)
+                    index = ni
+                    state = ns
+                    if q != 0u8 {
+                        end_quote = q
+                        raw_quote = r
+                    }
+                }
+            }
+            if index >= total {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            if index < 10000 && tally.binary {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            cur = content[index]
+        }
+        if cur == '\n' || index >= end_point {
+            state = fast_finish_line(content, index, state, false, false, mut tally, mut job)
+        }
+        index += 1
+    }
+    fast_tally_flush(tally, mut job)
+    true
+}
+
+// ============================================================================
+// 2. C & C Header Fast Scanner (`counters_c.go`, `linesplice = true`)
+// ============================================================================
+
+@overflow(wrap)
+@inline(always)
+priv fn c_complexity_anchored(content: [u8], index: u64, floor: u64, b: u8) -> bool {
+    let prev = fast_byte_before(content, index, floor)
+    if b == 'f' {
+        if prev == 'i' {
+            return fast_word_starts_at(content, index - 1, floor) && fast_c_opens(content, index + 1)
+        }
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, 'o', 'r') && fast_c_opens(content, index + 3)
+    }
+    if b == 'l' {
+        return prev == 'e'
+            && fast_word_starts_at(content, index - 1, floor)
+            && fast_eq2(content, index + 1, 's', 'e')
+            && fast_brace_opens(content, index + 3)
+    }
+    if b == 'w' {
+        if prev == 's' {
+            return fast_word_starts_at(content, index - 1, floor)
+                && fast_eq4(content, index + 1, 'i', 't', 'c', 'h')
+                && fast_c_opens(content, index + 5)
+        }
+        return !fast_is_ident(prev)
+            && fast_eq4(content, index + 1, 'h', 'i', 'l', 'e')
+            && fast_c_opens(content, index + 5)
+    }
+    if b == '=' {
+        return (prev == '=' || prev == '!')
+            && fast_word_starts_at(content, index - 1, floor)
+            && fast_space_opens(content, index + 1)
+    }
+    if b == 'c' {
+        return !fast_is_ident(prev) && fast_eq4(content, index + 1, 'a', 's', 'e', ' ')
+    }
+    if b == '|' {
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, '|', ' ')
+    }
+    if b == '&' {
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, '&', ' ')
+    }
+    false
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn c_complexity_line_start(content: [u8], index: u64, b: u8) -> bool {
+    if b == 'f' {
+        fast_eq2(content, index + 1, 'o', 'r') && fast_c_opens(content, index + 3)
+    } else if b == 'w' {
+        fast_eq4(content, index + 1, 'h', 'i', 'l', 'e') && fast_c_opens(content, index + 5)
+    } else if b == 'c' {
+        fast_eq4(content, index + 1, 'a', 's', 'e', ' ')
+    } else if b == '|' {
+        fast_eq2(content, index + 1, '|', ' ')
+    } else if b == '&' {
+        fast_eq2(content, index + 1, '&', ' ')
+    } else {
+        false
+    }
+}
+
+@overflow(wrap)
+priv fn c_code_state(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    floor: u64,
+    lut: [u8; 16],
+    disable_binary: bool,
+    mut tally: FastTally,
+) -> (u64, u8) {
+    let i = start_index
+    while i < end_point {
+        let at = std.bytes.find_stop_nibble(content, i, end_point, lut, HI_NIBBLE_LUT)
+        if at >= end_point {
+            break
+        }
+        i = at
+        let cur = content[i]
+        if cur == '\n' {
+            let next = fast_skip_blank_run(content, i, end_point)
+            if next + 1 >= end_point || lut_contains(LUT_C_NOCOMP, content[next]) {
+                return (i, S_CODE)
+            }
+            tally.lines += 1
+            tally.code += 1
+            i = next
+            continue
+        }
+        if cur == '"' {
+            if fast_byte_before(content, i, floor) != '\\' {
+                let (close_at, st) = fast_inline_string_1(content, i, end_point, floor, '"', false)
+                if st == S_STRING {
+                    return (close_at, S_STRING)
+                }
+                i = close_at + 1
+                continue
+            }
+            i += 1
+            continue
+        }
+        if cur == '/' {
+            if i + 1 < content.len() {
+                let nxt = content[i + 1]
+                if nxt == '/' {
+                    return (i, S_COMMENT_CODE)
+                }
+                if nxt == '*' {
+                    return (i + 1, S_MULTICOMMENT_CODE)
+                }
+            }
+            i += 1
+            continue
+        }
+        if cur == 0u8 {
+            if is_binary_at(i, cur, disable_binary) {
+                tally.binary = true
+                return (i, S_CODE)
+            }
+            i += 1
+            continue
+        }
+        if c_complexity_anchored(content, i, floor, cur) {
+            tally.complexity += 1
+        }
+        i += 1
+    }
+    let out_i = if start_index < end_point { end_point - 1 } else { start_index }
+    (out_i, S_CODE)
+}
+
+@overflow(wrap)
+priv fn count_loop_c(
+    mut job: FileJob,
+    content: [u8],
+    bom_skip: u64,
+    end_point: u64,
+    cfg: Config,
+) -> bool {
+    let lut = if cfg.no_complexity { LUT_C_NOCOMP } else { LUT_C_FULL }
+    let no_comp = cfg.no_complexity
+    let disable_bin = cfg.disable_check_binary
+    let total = content.len()
+    let tally = FastTally {
+        ignore_header_comments: cfg.ignore_header_comments,
+        track_header_ranges: cfg.uloc_mode || cfg.max_mean,
+    }
+    let state = S_BLANK
+
+    let index = bom_skip
+    while index < total {
+        let cur = content[index]
+        if index < end_point && is_blank_run_byte(cur) {
+            index = fast_skip_blank_run(content, index, end_point)
+            cur = content[index]
+        }
+        if !is_ws_byte(cur) {
+            if state == S_CODE {
+                let (ni, ns) = c_code_state(content, index, end_point, bom_skip, lut, disable_bin, mut tally)
+                index = ni
+                state = ns
+            } else if state == S_STRING {
+                let (ni, ns) = fast_string_state_1(content, index, end_point, bom_skip, '"', false)
+                index = ni
+                state = ns
+            } else if state == S_COMMENT || state == S_COMMENT_CODE {
+                index = fast_line_comment_jump(content, index, end_point)
+            } else if state == S_MULTICOMMENT || state == S_MULTICOMMENT_CODE {
+                let (ni, ns) = fast_comment_state(content, index, end_point, state, b"*/", mut tally, mut job)
+                index = ni
+                state = ns
+            } else {
+                state = S_CODE
+                if lut_contains(lut, cur) {
+                    if cur == '/' {
+                        if index + 1 < total {
+                            let nxt = content[index + 1]
+                            if nxt == '/' {
+                                state = S_COMMENT
+                            } else if nxt == '*' {
+                                index += 1
+                                state = S_MULTICOMMENT
+                            }
+                        }
+                    } else if cur == '"' {
+                        state = S_STRING
+                    } else if !no_comp && c_complexity_line_start(content, index, cur) {
+                        tally.complexity += 1
+                    }
+                }
+                if state == S_CODE && index + 1 < end_point {
+                    let (ni, ns) = c_code_state(content, index + 1, end_point, bom_skip, lut, disable_bin, mut tally)
+                    index = ni
+                    state = ns
+                }
+            }
+            if index >= total {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            if index < 10000 && tally.binary {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            cur = content[index]
+        }
+        if cur == '\n' || index >= end_point {
+            state = fast_finish_line(content, index, state, true, false, mut tally, mut job)
+        }
+        index += 1
+    }
+    fast_tally_flush(tally, mut job)
+    true
+}
+
+// ============================================================================
+// 3. C++ & C++ Header Fast Scanner (`counters_cpp.go`, `linesplice` + `R"d(...)d"`)
+// ============================================================================
+
+@overflow(wrap)
+@inline(always)
+priv fn cpp_complexity_anchored(content: [u8], index: u64, floor: u64, b: u8) -> bool {
+    let prev = fast_byte_before(content, index, floor)
+    if b == 'f' {
+        if prev == 'i' {
+            return fast_word_starts_at(content, index - 1, floor) && fast_c_opens(content, index + 1)
+        }
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, 'o', 'r') && fast_c_opens(content, index + 3)
+    }
+    if b == 'l' {
+        return prev == 'e'
+            && fast_word_starts_at(content, index - 1, floor)
+            && fast_eq2(content, index + 1, 's', 'e')
+            && fast_brace_opens(content, index + 3)
+    }
+    if b == 'w' {
+        if prev == 's' {
+            return fast_word_starts_at(content, index - 1, floor)
+                && fast_eq4(content, index + 1, 'i', 't', 'c', 'h')
+                && fast_c_opens(content, index + 5)
+        }
+        return !fast_is_ident(prev)
+            && fast_eq4(content, index + 1, 'h', 'i', 'l', 'e')
+            && fast_c_opens(content, index + 5)
+    }
+    if b == '=' {
+        return (prev == '=' || prev == '!')
+            && fast_word_starts_at(content, index - 1, floor)
+            && fast_space_opens(content, index + 1)
+    }
+    if b == 'y' {
+        return prev == 'r'
+            && index >= floor + 2
+            && fast_word_starts_at(content, index - 2, floor)
+            && content[index - 2] == 't'
+            && fast_brace_opens(content, index + 1)
+    }
+    if b == 'h' {
+        return prev == 'c'
+            && index >= floor + 4
+            && fast_word_starts_at(content, index - 4, floor)
+            && fast_eq4(content, index - 4, 'c', 'a', 't', 'c')
+            && fast_c_opens(content, index + 1)
+    }
+    if b == '|' {
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, '|', ' ')
+    }
+    if b == '&' {
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, '&', ' ')
+    }
+    false
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn cpp_complexity_line_start(content: [u8], index: u64, b: u8) -> bool {
+    if b == 'f' {
+        fast_eq2(content, index + 1, 'o', 'r') && fast_c_opens(content, index + 3)
+    } else if b == 'w' {
+        fast_eq4(content, index + 1, 'h', 'i', 'l', 'e') && fast_c_opens(content, index + 5)
+    } else if b == '|' {
+        fast_eq2(content, index + 1, '|', ' ')
+    } else if b == '&' {
+        fast_eq2(content, index + 1, '&', ' ')
+    } else {
+        false
+    }
+}
+
+/// Zero-allocation C++ raw string opener (`counters_cpp.go:210-231`).
+/// Checks `R"` (which suffices for all of `u8R"`, `uR"`, `UR"`, `LR"`, `R"` since all end in `R`!).
+@overflow(wrap)
+priv fn cpp_opens_raw_string(content: [u8], index: u64, floor: u64) -> Option<(u64, InlineCloser)> {
+    if fast_byte_before(content, index, floor) != 'R' {
+        return .None
+    }
+    let after = index + 1
+    let limit = after + MAX_RAW_STRING_DELIMITER + 1
+    let hi = if limit < content.len() { limit } else { content.len() }
+    let j = after
+    while j < hi {
+        let b = content[j]
+        if b == '(' {
+            let buf = [0u8; 24]
+            buf[0] = ')'
+            let dlen = j - after
+            for k in 0u64..dlen {
+                buf[k + 1] = content[after + k]
+            }
+            buf[dlen + 1] = '"'
+            return .Some((j, InlineCloser { buf, len: (dlen + 2).to_u8() }))
+        }
+        if b == ')' || b == '\\' || b == ' ' || b == '\t' || b == '\n' || b == '\r' {
+            return .Some((index, inline_closer_2(')', '"')))
+        }
+        j += 1
+    }
+    .Some((index, inline_closer_2(')', '"')))
+}
+
+@overflow(wrap)
+priv fn cpp_code_state(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    floor: u64,
+    lut: [u8; 16],
+    disable_binary: bool,
+    mut tally: FastTally,
+) -> (u64, u8, InlineCloser, bool) {
+    let empty_c = InlineCloser { buf: [0u8; 24], len: 0u8 }
+    let i = start_index
+    while i < end_point {
+        let at = std.bytes.find_stop_nibble(content, i, end_point, lut, HI_NIBBLE_LUT)
+        if at >= end_point {
+            break
+        }
+        i = at
+        let cur = content[i]
+        if cur == '\n' {
+            let next = fast_skip_blank_run(content, i, end_point)
+            if next + 1 >= end_point || lut_contains(LUT_C_NOCOMP, content[next]) {
+                return (i, S_CODE, empty_c, false)
+            }
+            tally.lines += 1
+            tally.code += 1
+            i = next
+            continue
+        }
+        if cur == '"' {
+            if cpp_opens_raw_string(content, i, floor) is .Some((next_idx, raw_c)) {
+                return (next_idx, S_STRING, raw_c, true)
+            }
+            if fast_byte_before(content, i, floor) != '\\' {
+                let (close_at, st) = fast_inline_string_1(content, i, end_point, floor, '"', false)
+                if st == S_STRING {
+                    return (close_at, S_STRING, inline_closer_1('"'), false)
+                }
+                i = close_at + 1
+                continue
+            }
+            i += 1
+            continue
+        }
+        if cur == '/' {
+            if i + 1 < content.len() {
+                let nxt = content[i + 1]
+                if nxt == '/' {
+                    return (i, S_COMMENT_CODE, empty_c, false)
+                }
+                if nxt == '*' {
+                    return (i + 1, S_MULTICOMMENT_CODE, empty_c, false)
+                }
+            }
+            i += 1
+            continue
+        }
+        if cur == 0u8 {
+            if is_binary_at(i, cur, disable_binary) {
+                tally.binary = true
+                return (i, S_CODE, empty_c, false)
+            }
+            i += 1
+            continue
+        }
+        if cpp_complexity_anchored(content, i, floor, cur) {
+            tally.complexity += 1
+        }
+        i += 1
+    }
+    let out_i = if start_index < end_point { end_point - 1 } else { start_index }
+    (out_i, S_CODE, empty_c, false)
+}
+
+@overflow(wrap)
+priv fn count_loop_cpp(
+    mut job: FileJob,
+    content: [u8],
+    bom_skip: u64,
+    end_point: u64,
+    cfg: Config,
+) -> bool {
+    let lut = if cfg.no_complexity { LUT_C_NOCOMP } else { LUT_CPP_FULL }
+    let no_comp = cfg.no_complexity
+    let disable_bin = cfg.disable_check_binary
+    let total = content.len()
+    let tally = FastTally {
+        ignore_header_comments: cfg.ignore_header_comments,
+        track_header_ranges: cfg.uloc_mode || cfg.max_mean,
+    }
+    let state = S_BLANK
+    let end_quote = inline_closer_1('"')
+    let in_raw = false
+
+    let index = bom_skip
+    while index < total {
+        let cur = content[index]
+        if index < end_point && is_blank_run_byte(cur) {
+            index = fast_skip_blank_run(content, index, end_point)
+            cur = content[index]
+        }
+        if !is_ws_byte(cur) {
+            if state == S_CODE {
+                let (ni, ns, c, r) = cpp_code_state(content, index, end_point, bom_skip, lut, disable_bin, mut tally)
+                index = ni
+                state = ns
+                if c.len > 0 {
+                    end_quote = c
+                    in_raw = r
+                }
+            } else if state == S_STRING {
+                let (ni, ns) = fast_string_state_closer(content, index, end_point, bom_skip, end_quote, in_raw)
+                index = ni
+                state = ns
+            } else if state == S_COMMENT || state == S_COMMENT_CODE {
+                index = fast_line_comment_jump(content, index, end_point)
+            } else if state == S_MULTICOMMENT || state == S_MULTICOMMENT_CODE {
+                let (ni, ns) = fast_comment_state(content, index, end_point, state, b"*/", mut tally, mut job)
+                index = ni
+                state = ns
+            } else {
+                state = S_CODE
+                if lut_contains(lut, cur) {
+                    if cur == '/' {
+                        if index + 1 < total {
+                            let nxt = content[index + 1]
+                            if nxt == '/' {
+                                state = S_COMMENT
+                            } else if nxt == '*' {
+                                index += 1
+                                state = S_MULTICOMMENT
+                            }
+                        }
+                    } else if cur == '"' {
+                        if cpp_opens_raw_string(content, index, bom_skip) is .Some((next_idx, raw_c)) {
+                            index = next_idx
+                            end_quote = raw_c
+                            in_raw = true
+                            state = S_STRING
+                        } else {
+                            end_quote = inline_closer_1('"')
+                            in_raw = false
+                            state = S_STRING
+                        }
+                    } else if !no_comp && cpp_complexity_line_start(content, index, cur) {
+                        tally.complexity += 1
+                    }
+                }
+                if state == S_CODE && index + 1 < end_point {
+                    let (ni, ns, c, r) = cpp_code_state(content, index + 1, end_point, bom_skip, lut, disable_bin, mut tally)
+                    index = ni
+                    state = ns
+                    if c.len > 0 {
+                        end_quote = c
+                        in_raw = r
+                    }
+                }
+            }
+            if index >= total {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            if index < 10000 && tally.binary {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            cur = content[index]
+        }
+        if cur == '\n' || index >= end_point {
+            state = fast_finish_line(content, index, state, true, in_raw, mut tally, mut job)
+        }
+        index += 1
+    }
+    fast_tally_flush(tally, mut job)
+    true
+}
+
+// ============================================================================
+// 4. Rust Fast Scanner (`counters_rust.go`, nested `/* */`, `r#*"`, `?`, char hook)
+// ============================================================================
+
+@overflow(wrap)
+@inline(always)
+priv fn rust_complexity_anchored(content: [u8], index: u64, floor: u64, b: u8) -> bool {
+    let prev = fast_byte_before(content, index, floor)
+    if b == 'f' {
+        if prev == 'i' {
+            return fast_word_starts_at(content, index - 1, floor) && fast_c_opens(content, index + 1)
+        }
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, 'o', 'r') && fast_c_opens(content, index + 3)
+    }
+    if b == 'l' {
+        return prev == 'e'
+            && fast_word_starts_at(content, index - 1, floor)
+            && fast_eq2(content, index + 1, 's', 'e')
+            && fast_brace_opens(content, index + 3)
+    }
+    if b == 'h' {
+        return prev == 'c'
+            && index >= floor + 4
+            && fast_word_starts_at(content, index - 4, floor)
+            && fast_eq4(content, index - 4, 'm', 'a', 't', 'c')
+            && fast_c_opens(content, index + 1)
+    }
+    if b == 'p' {
+        return prev == 'o'
+            && index >= floor + 3
+            && fast_word_starts_at(content, index - 3, floor)
+            && fast_eq3(content, index - 3, 'l', 'o', 'o')
+            && fast_brace_opens(content, index + 1)
+    }
+    if b == 'w' {
+        return !fast_is_ident(prev)
+            && fast_eq4(content, index + 1, 'h', 'i', 'l', 'e')
+            && fast_c_opens(content, index + 5)
+    }
+    if b == '=' {
+        return (prev == '=' || prev == '!')
+            && fast_word_starts_at(content, index - 1, floor)
+            && fast_space_opens(content, index + 1)
+    }
+    if b == '|' {
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, '|', ' ')
+    }
+    if b == '&' {
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, '&', ' ')
+    }
+    false
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn rust_complexity_line_start(content: [u8], index: u64, b: u8) -> bool {
+    if b == 'f' {
+        fast_eq2(content, index + 1, 'o', 'r') && fast_c_opens(content, index + 3)
+    } else if b == 'w' {
+        fast_eq4(content, index + 1, 'h', 'i', 'l', 'e') && fast_c_opens(content, index + 5)
+    } else if b == '|' {
+        fast_eq2(content, index + 1, '|', ' ')
+    } else if b == '&' {
+        fast_eq2(content, index + 1, '&', ' ')
+    } else {
+        false
+    }
+}
+
+/// Exact port of `rustPostfixCounts` (`counters_rust.go:395-412`, excludes `?Sized`).
+@overflow(wrap)
+priv fn rust_postfix_counts(content: [u8], index: u64) -> bool {
+    if index == 0 {
+        return false
+    }
+    if is_ws_byte(content[index - 1]) && !has_non_ws_before(content, index - 1) {
+        return false
+    }
+    let next = next_non_ws_index(content, index + 1)
+    if !fast_eq5(content, next, 'S', 'i', 'z', 'e', 'd') {
+        return true
+    }
+    let after = next + 5
+    after != content.len() && fast_is_ident(content[after])
+}
+
+/// Exact port of `rustRawStringEnd` (`counters_rust.go:425-438`, `0..=8` hashes back to `'r'`).
+@overflow(wrap)
+@inline(always)
+priv fn rust_raw_string_hashes(content: [u8], index: u64, floor: u64) -> Option<u64> {
+    if index <= floor {
+        return .None
+    }
+    let hashes: u64 = 0
+    let j = index - 1
+    while hashes < 8 && content[j] == '#' {
+        hashes += 1
+        if j <= floor {
+            return .None
+        }
+        j -= 1
+    }
+    if content[j] == 'r' {
+        .Some(hashes)
+    } else {
+        .None
+    }
+}
+
+@overflow(wrap)
+priv fn rust_code_state(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    floor: u64,
+    lut: [u8; 16],
+    no_comp: bool,
+    enable_divergences: bool,
+    disable_binary: bool,
+    mut tally: FastTally,
+) -> (u64, u8, InlineCloser, bool) {
+    let empty_c = InlineCloser { buf: [0u8; 24], len: 0u8 }
+    if start_index == end_point && start_index + 1 == content.len() {
+        if !no_comp && content[start_index] == '?' && rust_postfix_counts(content, start_index) {
+            tally.complexity += 1
+        }
+        return (start_index, S_CODE, empty_c, false)
+    }
+
+    let i = start_index
+    while i < end_point {
+        let at = std.bytes.find_stop_nibble(content, i, end_point, lut, HI_NIBBLE_LUT)
+        if at >= end_point {
+            break
+        }
+        i = at
+        let cur = content[i]
+        if cur == '\n' {
+            let next = fast_skip_blank_run(content, i, end_point)
+            if next + 1 >= end_point || lut_contains(LUT_RUST_NOCOMP, content[next]) {
+                return (i, S_CODE, empty_c, false)
+            }
+            tally.lines += 1
+            tally.code += 1
+            i = next
+            continue
+        }
+        if cur == '"' {
+            if rust_raw_string_hashes(content, i, floor) is .Some(hashes) {
+                return (i, S_STRING, inline_closer_rust_raw(hashes), true)
+            }
+            if fast_byte_before(content, i, floor) != '\\' {
+                let (close_at, st) = fast_inline_string_1(content, i, end_point, floor, '"', false)
+                if st == S_STRING {
+                    return (close_at, S_STRING, inline_closer_1('"'), false)
+                }
+                i = close_at + 1
+                continue
+            }
+            i += 1
+            continue
+        }
+        if cur == '\'' {
+            if fast_byte_before(content, i, floor) == 'b' {
+                let (close_at, st) = fast_inline_string_1(content, i, end_point, floor, '\'', false)
+                if st == S_STRING {
+                    return (close_at, S_STRING, inline_closer_1('\''), false)
+                }
+                i = close_at + 1
+                continue
+            }
+            if enable_divergences {
+                if rust_char_literal_end(content, i, end_point) is .Some(end_at) {
+                    i = end_at + 1
+                    continue
+                }
+            }
+            i += 1
+            continue
+        }
+        if cur == '/' {
+            if i + 1 < content.len() {
+                let nxt = content[i + 1]
+                if nxt == '/' {
+                    return (i, S_COMMENT_CODE, empty_c, false)
+                }
+                if nxt == '*' {
+                    return (i + 1, S_MULTICOMMENT_CODE, empty_c, false)
+                }
+            }
+            i += 1
+            continue
+        }
+        if cur == '?' {
+            if rust_postfix_counts(content, i) {
+                tally.complexity += 1
+            }
+            i += 1
+            continue
+        }
+        if cur == 0u8 {
+            if is_binary_at(i, cur, disable_binary) {
+                tally.binary = true
+                return (i, S_CODE, empty_c, false)
+            }
+            i += 1
+            continue
+        }
+        if rust_complexity_anchored(content, i, floor, cur) {
+            tally.complexity += 1
+        }
+        i += 1
+    }
+    let out_i = if start_index < end_point { end_point - 1 } else { start_index }
+    (out_i, S_CODE, empty_c, false)
+}
+
+@overflow(wrap)
+priv fn count_loop_rust(
+    mut job: FileJob,
+    content: [u8],
+    bom_skip: u64,
+    end_point: u64,
+    cfg: Config,
+    enable_divergences: bool,
+) -> bool {
+    let lut = if cfg.no_complexity { LUT_RUST_NOCOMP } else { LUT_RUST_FULL }
+    let no_comp = cfg.no_complexity
+    let disable_bin = cfg.disable_check_binary
+    let total = content.len()
+    let tally = FastTally {
+        ignore_header_comments: cfg.ignore_header_comments,
+        track_header_ranges: cfg.uloc_mode || cfg.max_mean,
+    }
+    let state = S_BLANK
+    let end_quote = inline_closer_1('"')
+    let raw_quote = false
+    let comment_depth: u64 = 1
+
+    let index = bom_skip
+    while index < total {
+        let cur = content[index]
+        if index < end_point && is_blank_run_byte(cur) {
+            index = fast_skip_blank_run(content, index, end_point)
+            cur = content[index]
+        }
+        if !is_ws_byte(cur) {
+            if state == S_CODE {
+                let (ni, ns, c, r) = rust_code_state(
+                    content, index, end_point, bom_skip, lut, no_comp, enable_divergences, disable_bin, mut tally
+                )
+                index = ni
+                state = ns
+                if c.len > 0 {
+                    end_quote = c
+                    raw_quote = r
+                }
+                if state == S_MULTICOMMENT_CODE {
+                    comment_depth = 1
+                }
+            } else if state == S_STRING {
+                let (ni, ns) = fast_string_state_closer(content, index, end_point, bom_skip, end_quote, raw_quote)
+                index = ni
+                state = ns
+            } else if state == S_COMMENT || state == S_COMMENT_CODE {
+                index = fast_line_comment_jump(content, index, end_point)
+            } else if state == S_MULTICOMMENT || state == S_MULTICOMMENT_CODE {
+                let (ni, ns, nd) = fast_nested_comment_state(content, index, end_point, state, comment_depth)
+                index = ni
+                state = ns
+                comment_depth = nd
+            } else {
+                state = S_CODE
+                if lut_contains(lut, cur) {
+                    if cur == '/' {
+                        if index + 1 < total {
+                            let nxt = content[index + 1]
+                            if nxt == '/' {
+                                state = S_COMMENT
+                            } else if nxt == '*' {
+                                index += 1
+                                state = S_MULTICOMMENT
+                                comment_depth = 1
+                            }
+                        }
+                    } else if cur == '"' {
+                        if rust_raw_string_hashes(content, index, bom_skip) is .Some(hashes) {
+                            end_quote = inline_closer_rust_raw(hashes)
+                            raw_quote = true
+                        } else {
+                            end_quote = inline_closer_1('"')
+                            raw_quote = false
+                        }
+                        state = S_STRING
+                    } else if cur == '\'' {
+                        if enable_divergences {
+                            if rust_char_literal_end(content, index, end_point) is .Some(end_at) {
+                                index = end_at
+                            }
+                        }
+                    } else if cur == '?' {
+                        if !no_comp && rust_postfix_counts(content, index) {
+                            tally.complexity += 1
+                        }
+                    } else if !no_comp && rust_complexity_line_start(content, index, cur) {
+                        tally.complexity += 1
+                    }
+                }
+                if state == S_CODE && index + 1 < end_point {
+                    let (ni, ns, c, r) = rust_code_state(
+                        content, index + 1, end_point, bom_skip, lut, no_comp, enable_divergences, disable_bin, mut tally
+                    )
+                    index = ni
+                    state = ns
+                    if c.len > 0 {
+                        end_quote = c
+                        raw_quote = r
+                    }
+                    if state == S_MULTICOMMENT_CODE {
+                        comment_depth = 1
+                    }
+                }
+            }
+            if index >= total {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            if index < 10000 && tally.binary {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            cur = content[index]
+        }
+        if cur == '\n' || index >= end_point {
+            state = fast_finish_line(content, index, state, false, false, mut tally, mut job)
+        }
+        index += 1
+    }
+    fast_tally_flush(tally, mut job)
+    true
+}
+
+// ============================================================================
+// 5. JavaScript & TypeScript Fast Scanners (`counters_{javascript,typescript}.go`)
+// ============================================================================
+
+@overflow(wrap)
+@inline(always)
+priv fn ecma_postfix_token(content: [u8], index: u64) -> u64 {
+    if index + 1 >= content.len() {
+        return 0
+    }
+    let b1 = content[index + 1]
+    if b1 == '?' {
+        if index + 2 < content.len() && content[index + 2] == '=' { 3 } else { 2 }
+    } else if b1 == '.' {
+        2
+    } else {
+        0
+    }
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn ecma_postfix_counts(content: [u8], index: u64) -> bool {
+    if index == 0 {
+        return false
+    }
+    !(is_ws_byte(content[index - 1]) && !has_non_ws_before(content, index - 1))
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn js_postfix_end(content: [u8], index: u64, length: u64) -> u64 {
+    let end = index + length - 1
+    if content[end] == '=' && end + 1 < content.len() && content[end + 1] == '=' {
+        end + 1
+    } else {
+        end
+    }
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn ts_equality_token(content: [u8], index: u64) -> u64 {
+    let n = content.len()
+    if index + 2 >= n {
+        return 0
+    }
+    let b0 = content[index]
+    if (b0 != '!' && b0 != '=') || content[index + 1] != '=' {
+        return 0
+    }
+    let b2 = content[index + 2]
+    if b2 == '=' {
+        if index + 3 < n && content[index + 3] == ' ' { 4 } else { 0 }
+    } else if b2 == ' ' {
+        3
+    } else {
+        0
+    }
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn ecma_complexity_anchored(content: [u8], index: u64, floor: u64, b: u8, check_eq: bool) -> bool {
+    let prev = fast_byte_before(content, index, floor)
+    if b == 'f' {
+        if prev == 'i' {
+            return fast_word_starts_at(content, index - 1, floor) && fast_c_opens(content, index + 1)
+        }
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, 'o', 'r') && fast_c_opens(content, index + 3)
+    }
+    if b == 'l' {
+        return prev == 'e'
+            && fast_word_starts_at(content, index - 1, floor)
+            && fast_eq2(content, index + 1, 's', 'e')
+            && fast_space_opens(content, index + 3)
+    }
+    if b == 'w' {
+        if prev == 's' {
+            return fast_word_starts_at(content, index - 1, floor)
+                && fast_eq4(content, index + 1, 'i', 't', 'c', 'h')
+                && fast_space_opens(content, index + 5)
+        }
+        return !fast_is_ident(prev)
+            && fast_eq4(content, index + 1, 'h', 'i', 'l', 'e')
+            && fast_space_opens(content, index + 5)
+    }
+    if b == 'c' {
+        return !fast_is_ident(prev)
+            && fast_eq3(content, index + 1, 'a', 's', 'e')
+            && fast_c_opens(content, index + 4)
+    }
+    if check_eq && b == '=' {
+        return (prev == '=' || prev == '!')
+            && fast_word_starts_at(content, index - 1, floor)
+            && fast_space_opens(content, index + 1)
+    }
+    if b == '|' {
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, '|', ' ')
+    }
+    if b == '&' {
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, '&', ' ')
+    }
+    false
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn ecma_complexity_line_start(content: [u8], index: u64, b: u8) -> bool {
+    if b == 'f' {
+        fast_eq2(content, index + 1, 'o', 'r') && fast_c_opens(content, index + 3)
+    } else if b == 'w' {
+        fast_eq4(content, index + 1, 'h', 'i', 'l', 'e') && fast_space_opens(content, index + 5)
+    } else if b == 'c' {
+        fast_eq3(content, index + 1, 'a', 's', 'e') && fast_c_opens(content, index + 4)
+    } else if b == '|' {
+        fast_eq2(content, index + 1, '|', ' ')
+    } else if b == '&' {
+        fast_eq2(content, index + 1, '&', ' ')
+    } else {
+        false
+    }
+}
+
+@overflow(wrap)
+priv fn ecma_code_state(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    floor: u64,
+    lut: [u8; 16],
+    is_ts: bool,
+    enable_divergences: bool,
+    disable_binary: bool,
+    mut tally: FastTally,
+) -> (u64, u8, u8) {
+    let i = start_index
+    while i < end_point {
+        let at = std.bytes.find_stop_nibble(content, i, end_point, lut, HI_NIBBLE_LUT)
+        if at >= end_point {
+            break
+        }
+        i = at
+        let cur = content[i]
+        if cur == '\n' {
+            let next = fast_skip_blank_run(content, i, end_point)
+            let nb = if next < end_point { content[next] } else { 0u8 }
+            if next + 1 >= end_point
+                || lut_contains(LUT_GO_NOCOMP, nb)
+                || (is_ts && (nb == '!' || nb == '='))
+            {
+                return (i, S_CODE, 0u8)
+            }
+            tally.lines += 1
+            tally.code += 1
+            i = next
+            continue
+        }
+        if cur == '"' || cur == '\'' || cur == '`' {
+            if fast_byte_before(content, i, floor) != '\\' {
+                let (close_at, st) = fast_inline_string_1(content, i, end_point, floor, cur, false)
+                if st == S_STRING {
+                    return (close_at, S_STRING, cur)
+                }
+                i = close_at + 1
+                continue
+            }
+            i += 1
+            continue
+        }
+        if cur == '/' {
+            if i + 1 < content.len() {
+                let nxt = content[i + 1]
+                if nxt == '/' {
+                    return (i, S_COMMENT_CODE, 0u8)
+                }
+                if nxt == '*' {
+                    return (i + 1, S_MULTICOMMENT_CODE, 0u8)
+                }
+            }
+            if enable_divergences {
+                if ecma_skip_regex(content, i, end_point, floor) is .Some(end_at) {
+                    i = end_at + 1
+                    continue
+                }
+            }
+            i += 1
+            continue
+        }
+        if cur == '?' {
+            let length = ecma_postfix_token(content, i)
+            if length != 0 {
+                if ecma_postfix_counts(content, i) {
+                    tally.complexity += 1
+                }
+                i = if is_ts { i + length } else { js_postfix_end(content, i, length) + 1 }
+                continue
+            }
+            i += 1
+            continue
+        }
+        if is_ts && (cur == '!' || cur == '=') {
+            let length = ts_equality_token(content, i)
+            if length != 0 {
+                if fast_word_starts_at(content, i, floor) {
+                    tally.complexity += 1
+                }
+                i += length
+                continue
+            }
+            i += 1
+            continue
+        }
+        if cur == 0u8 {
+            if is_binary_at(i, cur, disable_binary) {
+                tally.binary = true
+                return (i, S_CODE, 0u8)
+            }
+            i += 1
+            continue
+        }
+        if ecma_complexity_anchored(content, i, floor, cur, !is_ts) {
+            tally.complexity += 1
+        }
+        i += 1
+    }
+    let out_i = if start_index < end_point { end_point - 1 } else { start_index }
+    (out_i, S_CODE, 0u8)
+}
+
+@overflow(wrap)
+priv fn count_loop_ecma(
+    mut job: FileJob,
+    content: [u8],
+    bom_skip: u64,
+    end_point: u64,
+    cfg: Config,
+    is_ts: bool,
+    enable_divergences: bool,
+) -> bool {
+    let lut = if cfg.no_complexity {
+        LUT_GO_NOCOMP
+    } else if is_ts {
+        LUT_TS_FULL
+    } else {
+        LUT_JS_FULL
+    }
+    let no_comp = cfg.no_complexity
+    let disable_bin = cfg.disable_check_binary
+    let total = content.len()
+    let tally = FastTally {
+        ignore_header_comments: cfg.ignore_header_comments,
+        track_header_ranges: cfg.uloc_mode || cfg.max_mean,
+    }
+    let state = S_BLANK
+    let end_quote: u8 = '"'
+
+    let index = bom_skip
+    while index < total {
+        let cur = content[index]
+        if index < end_point && is_blank_run_byte(cur) {
+            index = fast_skip_blank_run(content, index, end_point)
+            cur = content[index]
+        }
+        if !is_ws_byte(cur) {
+            if state == S_CODE {
+                let (ni, ns, q) = ecma_code_state(
+                    content, index, end_point, bom_skip, lut, is_ts, enable_divergences, disable_bin, mut tally
+                )
+                index = ni
+                state = ns
+                if q != 0u8 {
+                    end_quote = q
+                }
+            } else if state == S_STRING {
+                let (ni, ns) = fast_string_state_1(content, index, end_point, bom_skip, end_quote, false)
+                index = ni
+                state = ns
+            } else if state == S_COMMENT || state == S_COMMENT_CODE {
+                index = fast_line_comment_jump(content, index, end_point)
+            } else if state == S_MULTICOMMENT || state == S_MULTICOMMENT_CODE {
+                let (ni, ns) = fast_comment_state(content, index, end_point, state, b"*/", mut tally, mut job)
+                index = ni
+                state = ns
+            } else {
+                state = S_CODE
+                if lut_contains(lut, cur) || (is_ts && (cur == '!' || cur == '=')) {
+                    if cur == '/' {
+                        if index + 1 < total {
+                            let nxt = content[index + 1]
+                            if nxt == '/' {
+                                state = S_COMMENT
+                            } else if nxt == '*' {
+                                index += 1
+                                state = S_MULTICOMMENT
+                            }
+                        }
+                        if state == S_CODE && enable_divergences {
+                            if ecma_skip_regex(content, index, end_point, bom_skip) is .Some(end_at) {
+                                index = end_at
+                            }
+                        }
+                    } else if cur == '"' || cur == '\'' || cur == '`' {
+                        end_quote = cur
+                        state = S_STRING
+                    } else if cur == '?' {
+                        let length = ecma_postfix_token(content, index)
+                        if !no_comp && length != 0 {
+                            if ecma_postfix_counts(content, index) {
+                                tally.complexity += 1
+                            }
+                            index = if is_ts { index + length - 1 } else { js_postfix_end(content, index, length) }
+                        }
+                    } else if is_ts && (cur == '!' || cur == '=') {
+                        let length = ts_equality_token(content, index)
+                        if length != 0 {
+                            if !no_comp && fast_word_starts_at(content, index, bom_skip) {
+                                tally.complexity += 1
+                            }
+                            index = index + length - 1
+                        }
+                    } else if !no_comp && ecma_complexity_line_start(content, index, cur) {
+                        tally.complexity += 1
+                    }
+                }
+                if state == S_CODE && index + 1 < end_point {
+                    let (ni, ns, q) = ecma_code_state(
+                        content, index + 1, end_point, bom_skip, lut, is_ts, enable_divergences, disable_bin, mut tally
+                    )
+                    index = ni
+                    state = ns
+                    if q != 0u8 {
+                        end_quote = q
+                    }
+                }
+            }
+            if index >= total {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            if index < 10000 && tally.binary {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            cur = content[index]
+        }
+        if cur == '\n' || index >= end_point {
+            state = fast_finish_line(content, index, state, false, false, mut tally, mut job)
+        }
+        index += 1
+    }
+    fast_tally_flush(tally, mut job)
+    true
+}
+
+// ============================================================================
+// 6. Java Fast Scanner (`counters_java.go`)
+// ============================================================================
+
+@overflow(wrap)
+@inline(always)
+priv fn java_complexity_anchored(content: [u8], index: u64, floor: u64, b: u8) -> bool {
+    let prev = fast_byte_before(content, index, floor)
+    if b == 'f' {
+        if prev == 'i' {
+            return fast_word_starts_at(content, index - 1, floor) && fast_c_opens(content, index + 1)
+        }
+        if fast_is_ident(prev) {
+            return false
+        }
+        return (fast_eq2(content, index + 1, 'o', 'r') && fast_c_opens(content, index + 3))
+            || (fast_eq6(content, index + 1, 'i', 'n', 'a', 'l', 'l', 'y') && fast_brace_opens(content, index + 7))
+    }
+    cpp_complexity_anchored(content, index, floor, b)
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn java_complexity_line_start(content: [u8], index: u64, b: u8) -> bool {
+    if b == 'f' {
+        (fast_eq2(content, index + 1, 'o', 'r') && fast_c_opens(content, index + 3))
+            || (fast_eq6(content, index + 1, 'i', 'n', 'a', 'l', 'l', 'y') && fast_brace_opens(content, index + 7))
+    } else {
+        cpp_complexity_line_start(content, index, b)
+    }
+}
+
+@overflow(wrap)
+priv fn java_code_state(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    floor: u64,
+    lut: [u8; 16],
+    disable_binary: bool,
+    mut tally: FastTally,
+) -> (u64, u8, u8) {
+    let i = start_index
+    while i < end_point {
+        let at = std.bytes.find_stop_nibble(content, i, end_point, lut, HI_NIBBLE_LUT)
+        if at >= end_point {
+            break
+        }
+        i = at
+        let cur = content[i]
+        if cur == '\n' {
+            let next = fast_skip_blank_run(content, i, end_point)
+            if next + 1 >= end_point || lut_contains(LUT_RUST_NOCOMP, content[next]) {
+                return (i, S_CODE, 0u8)
+            }
+            tally.lines += 1
+            tally.code += 1
+            i = next
+            continue
+        }
+        if cur == '"' || cur == '\'' {
+            if fast_byte_before(content, i, floor) != '\\' {
+                let (close_at, st) = fast_inline_string_1(content, i, end_point, floor, cur, false)
+                if st == S_STRING {
+                    return (close_at, S_STRING, cur)
+                }
+                i = close_at + 1
+                continue
+            }
+            i += 1
+            continue
+        }
+        if cur == '/' {
+            if i + 1 < content.len() {
+                let nxt = content[i + 1]
+                if nxt == '/' {
+                    return (i, S_COMMENT_CODE, 0u8)
+                }
+                if nxt == '*' {
+                    return (i + 1, S_MULTICOMMENT_CODE, 0u8)
+                }
+            }
+            i += 1
+            continue
+        }
+        if cur == 0u8 {
+            if is_binary_at(i, cur, disable_binary) {
+                tally.binary = true
+                return (i, S_CODE, 0u8)
+            }
+            i += 1
+            continue
+        }
+        if java_complexity_anchored(content, i, floor, cur) {
+            tally.complexity += 1
+        }
+        i += 1
+    }
+    let out_i = if start_index < end_point { end_point - 1 } else { start_index }
+    (out_i, S_CODE, 0u8)
+}
+
+@overflow(wrap)
+priv fn count_loop_java(
+    mut job: FileJob,
+    content: [u8],
+    bom_skip: u64,
+    end_point: u64,
+    cfg: Config,
+) -> bool {
+    let lut = if cfg.no_complexity { LUT_RUST_NOCOMP } else { LUT_JAVA_FULL }
+    let no_comp = cfg.no_complexity
+    let disable_bin = cfg.disable_check_binary
+    let total = content.len()
+    let tally = FastTally {
+        ignore_header_comments: cfg.ignore_header_comments,
+        track_header_ranges: cfg.uloc_mode || cfg.max_mean,
+    }
+    let state = S_BLANK
+    let end_quote: u8 = '"'
+
+    let index = bom_skip
+    while index < total {
+        let cur = content[index]
+        if index < end_point && is_blank_run_byte(cur) {
+            index = fast_skip_blank_run(content, index, end_point)
+            cur = content[index]
+        }
+        if !is_ws_byte(cur) {
+            if state == S_CODE {
+                let (ni, ns, q) = java_code_state(content, index, end_point, bom_skip, lut, disable_bin, mut tally)
+                index = ni
+                state = ns
+                if q != 0u8 {
+                    end_quote = q
+                }
+            } else if state == S_STRING {
+                let (ni, ns) = fast_string_state_1(content, index, end_point, bom_skip, end_quote, false)
+                index = ni
+                state = ns
+            } else if state == S_COMMENT || state == S_COMMENT_CODE {
+                index = fast_line_comment_jump(content, index, end_point)
+            } else if state == S_MULTICOMMENT || state == S_MULTICOMMENT_CODE {
+                let (ni, ns) = fast_comment_state(content, index, end_point, state, b"*/", mut tally, mut job)
+                index = ni
+                state = ns
+            } else {
+                state = S_CODE
+                if lut_contains(lut, cur) {
+                    if cur == '/' {
+                        if index + 1 < total {
+                            let nxt = content[index + 1]
+                            if nxt == '/' {
+                                state = S_COMMENT
+                            } else if nxt == '*' {
+                                index += 1
+                                state = S_MULTICOMMENT
+                            }
+                        }
+                    } else if cur == '"' || cur == '\'' {
+                        end_quote = cur
+                        state = S_STRING
+                    } else if !no_comp && java_complexity_line_start(content, index, cur) {
+                        tally.complexity += 1
+                    }
+                }
+                if state == S_CODE && index + 1 < end_point {
+                    let (ni, ns, q) = java_code_state(content, index + 1, end_point, bom_skip, lut, disable_bin, mut tally)
+                    index = ni
+                    state = ns
+                    if q != 0u8 {
+                        end_quote = q
+                    }
+                }
+            }
+            if index >= total {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            if index < 10000 && tally.binary {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            cur = content[index]
+        }
+        if cur == '\n' || index >= end_point {
+            state = fast_finish_line(content, index, state, false, false, mut tally, mut job)
+        }
+        index += 1
+    }
+    fast_tally_flush(tally, mut job)
+    true
+}
+
+// ============================================================================
+// 7. C# Fast Scanner (`counters_csharp.go`, `@"` verbatim + `"""`..`"""""` raw)
+// ============================================================================
+
+@overflow(wrap)
+@inline(always)
+priv fn csharp_complexity_anchored(content: [u8], index: u64, floor: u64, b: u8) -> bool {
+    let prev = fast_byte_before(content, index, floor)
+    if b == 'f' {
+        if prev == 'i' {
+            return fast_word_starts_at(content, index - 1, floor) && fast_c_opens(content, index + 1)
+        }
+        if fast_is_ident(prev) {
+            return false
+        }
+        return (fast_eq2(content, index + 1, 'o', 'r') && fast_c_opens(content, index + 3))
+            || (fast_eq6(content, index + 1, 'o', 'r', 'e', 'a', 'c', 'h') && fast_c_opens(content, index + 7))
+    }
+    if b == 'w' {
+        if prev == 's' {
+            return fast_word_starts_at(content, index - 1, floor)
+                && fast_eq4(content, index + 1, 'i', 't', 'c', 'h')
+                && fast_space_opens(content, index + 5)
+        }
+        return !fast_is_ident(prev)
+            && fast_eq4(content, index + 1, 'h', 'i', 'l', 'e')
+            && fast_space_opens(content, index + 5)
+    }
+    if b == 'l' {
+        return prev == 'e'
+            && fast_word_starts_at(content, index - 1, floor)
+            && fast_eq2(content, index + 1, 's', 'e')
+            && fast_space_opens(content, index + 3)
+    }
+    if b == '=' {
+        return (prev == '=' || prev == '!')
+            && fast_word_starts_at(content, index - 1, floor)
+            && fast_space_opens(content, index + 1)
+    }
+    if b == '|' {
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, '|', ' ')
+    }
+    if b == '&' {
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, '&', ' ')
+    }
+    false
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn csharp_complexity_line_start(content: [u8], index: u64, b: u8) -> bool {
+    if b == 'f' {
+        (fast_eq2(content, index + 1, 'o', 'r') && fast_c_opens(content, index + 3))
+            || (fast_eq6(content, index + 1, 'o', 'r', 'e', 'a', 'c', 'h') && fast_c_opens(content, index + 7))
+    } else if b == 'w' {
+        fast_eq4(content, index + 1, 'h', 'i', 'l', 'e') && fast_space_opens(content, index + 5)
+    } else if b == '|' {
+        fast_eq2(content, index + 1, '|', ' ')
+    } else if b == '&' {
+        fast_eq2(content, index + 1, '&', ' ')
+    } else {
+        false
+    }
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn csharp_string_open(content: [u8], index: u64, floor: u64) -> Option<(u64, InlineCloser, bool)> {
+    let b = content[index]
+    if b == '@' {
+        if index + 1 < content.len() && content[index + 1] == '"' {
+            return .Some((index + 1, inline_closer_1('"'), true))
+        }
+        if index + 2 < content.len() && content[index + 1] == '$' && content[index + 2] == '"' {
+            return .Some((index + 2, inline_closer_1('"'), true))
+        }
+        return .None
+    }
+    if b == '"' {
+        let q: u64 = 0
+        while index + q < content.len() && content[index + q] == '"' && q < 5 {
+            q += 1
+        }
+        if q >= 3 {
+            return .Some((index + q - 1, inline_closer_repeat('"', q.to_u8()), true))
+        }
+        if fast_byte_before(content, index, floor) != '\\' {
+            return .Some((index, inline_closer_1('"'), false))
+        }
+        return .None
+    }
+    if b == '\'' && fast_byte_before(content, index, floor) != '\\' {
+        return .Some((index, inline_closer_1('\''), false))
+    }
+    .None
+}
+
+/// SIMD `find_byte2` C# verbatim string scanner (`""` doubled-quote escaping, `counters_csharp.go:286-306`).
+@overflow(wrap)
+priv fn csharp_verbatim_state(content: [u8], start_index: u64, end_point: u64) -> (u64, u8) {
+    if start_index >= end_point {
+        return (start_index, S_STRING)
+    }
+    let i = start_index
+    while i < end_point {
+        let hit = std.bytes.find_byte2(content, i, end_point, '\n', '"')
+        if hit == end_point {
+            return (end_point - 1, S_STRING)
+        }
+        if content[hit] == '\n' {
+            return (hit, S_STRING)
+        }
+        if hit + 1 < end_point && content[hit + 1] == '"' {
+            i = hit + 2
+            continue
+        }
+        return (hit, S_CODE)
+    }
+    (end_point - 1, S_STRING)
+}
+
+@overflow(wrap)
+priv fn csharp_code_state(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    floor: u64,
+    lut: [u8; 16],
+    disable_binary: bool,
+    mut tally: FastTally,
+) -> (u64, u8, InlineCloser, bool) {
+    let empty_c = InlineCloser { buf: [0u8; 24], len: 0u8 }
+    let i = start_index
+    while i < end_point {
+        let at = std.bytes.find_stop_nibble(content, i, end_point, lut, HI_NIBBLE_LUT)
+        if at >= end_point {
+            break
+        }
+        i = at
+        let cur = content[i]
+        if cur == '\n' {
+            let next = fast_skip_blank_run(content, i, end_point)
+            if next + 1 >= end_point || lut_contains(LUT_CS_NOCOMP, content[next]) {
+                return (i, S_CODE, empty_c, false)
+            }
+            tally.lines += 1
+            tally.code += 1
+            i = next
+            continue
+        }
+        if cur == '@' || cur == '"' || cur == '\'' {
+            if csharp_string_open(content, i, floor) is .Some((at_open, closer, ignore_esc)) {
+                if ignore_esc {
+                    return (at_open, S_STRING, closer, true)
+                }
+                let (close_at, st) = fast_inline_string_1(content, at_open, end_point, floor, closer.buf[0], false)
+                if st == S_STRING {
+                    return (close_at, S_STRING, closer, false)
+                }
+                i = close_at + 1
+                continue
+            }
+            i += 1
+            continue
+        }
+        if cur == '/' {
+            if i + 1 < content.len() {
+                let nxt = content[i + 1]
+                if nxt == '/' {
+                    return (i, S_COMMENT_CODE, empty_c, false)
+                }
+                if nxt == '*' {
+                    return (i + 1, S_MULTICOMMENT_CODE, empty_c, false)
+                }
+            }
+            i += 1
+            continue
+        }
+        if cur == 0u8 {
+            if is_binary_at(i, cur, disable_binary) {
+                tally.binary = true
+                return (i, S_CODE, empty_c, false)
+            }
+            i += 1
+            continue
+        }
+        if csharp_complexity_anchored(content, i, floor, cur) {
+            tally.complexity += 1
+        }
+        i += 1
+    }
+    let out_i = if start_index < end_point { end_point - 1 } else { start_index }
+    (out_i, S_CODE, empty_c, false)
+}
+
+@overflow(wrap)
+priv fn count_loop_csharp(
+    mut job: FileJob,
+    content: [u8],
+    bom_skip: u64,
+    end_point: u64,
+    cfg: Config,
+) -> bool {
+    let lut = if cfg.no_complexity { LUT_CS_NOCOMP } else { LUT_CS_FULL }
+    let no_comp = cfg.no_complexity
+    let disable_bin = cfg.disable_check_binary
+    let total = content.len()
+    let tally = FastTally {
+        ignore_header_comments: cfg.ignore_header_comments,
+        track_header_ranges: cfg.uloc_mode || cfg.max_mean,
+    }
+    let state = S_BLANK
+    let end_quote = inline_closer_1('"')
+    let ignore_esc = false
+
+    let index = bom_skip
+    while index < total {
+        let cur = content[index]
+        if index < end_point && is_blank_run_byte(cur) {
+            index = fast_skip_blank_run(content, index, end_point)
+            cur = content[index]
+        }
+        if !is_ws_byte(cur) {
+            if state == S_CODE {
+                let (ni, ns, c, raw) = csharp_code_state(content, index, end_point, bom_skip, lut, disable_bin, mut tally)
+                index = ni
+                state = ns
+                if c.len > 0 {
+                    end_quote = c
+                    ignore_esc = raw
+                }
+            } else if state == S_STRING {
+                let (ni, ns) = if ignore_esc && end_quote.len == 1 {
+                    csharp_verbatim_state(content, index, end_point)
+                } else {
+                    fast_string_state_closer(content, index, end_point, bom_skip, end_quote, ignore_esc)
+                }
+                index = ni
+                state = ns
+            } else if state == S_COMMENT || state == S_COMMENT_CODE {
+                index = fast_line_comment_jump(content, index, end_point)
+            } else if state == S_MULTICOMMENT || state == S_MULTICOMMENT_CODE {
+                let (ni, ns) = fast_comment_state(content, index, end_point, state, b"*/", mut tally, mut job)
+                index = ni
+                state = ns
+            } else {
+                state = S_CODE
+                if lut_contains(lut, cur) {
+                    if cur == '/' {
+                        if index + 1 < total {
+                            let nxt = content[index + 1]
+                            if nxt == '/' {
+                                state = S_COMMENT
+                            } else if nxt == '*' {
+                                index += 1
+                                state = S_MULTICOMMENT
+                            }
+                        }
+                    } else if cur == '@' || cur == '"' || cur == '\'' {
+                        if csharp_string_open(content, index, bom_skip) is .Some((at_open, c, raw)) {
+                            index = at_open
+                            end_quote = c
+                            ignore_esc = raw
+                            state = S_STRING
+                        }
+                    } else if !no_comp && csharp_complexity_line_start(content, index, cur) {
+                        tally.complexity += 1
+                    }
+                }
+                if state == S_CODE && index + 1 < end_point {
+                    let (ni, ns, c, raw) = csharp_code_state(content, index + 1, end_point, bom_skip, lut, disable_bin, mut tally)
+                    index = ni
+                    state = ns
+                    if c.len > 0 {
+                        end_quote = c
+                        ignore_esc = raw
+                    }
+                }
+            }
+            if index >= total {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            if index < 10000 && tally.binary {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            cur = content[index]
+        }
+        if cur == '\n' || index >= end_point {
+            state = fast_finish_line(content, index, state, false, false, mut tally, mut job)
+        }
+        index += 1
+    }
+    fast_tally_flush(tally, mut job)
+    true
+}
+
+// ============================================================================
+// 8. CSS Fast Scanner (bonus over Go; 250 files in `large_6k`)
+// ============================================================================
+
+/// Shared complexity matcher for CSS & Shell (`for /for(, if /if(, switch , while , else , || , && , != , == `).
+@overflow(wrap)
+@inline(always)
+priv fn basic_space_complexity_anchored(content: [u8], index: u64, floor: u64, b: u8) -> bool {
+    let prev = fast_byte_before(content, index, floor)
+    if b == 'f' {
+        if prev == 'i' {
+            return fast_word_starts_at(content, index - 1, floor) && fast_c_opens(content, index + 1)
+        }
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, 'o', 'r') && fast_c_opens(content, index + 3)
+    }
+    if b == 'w' {
+        if prev == 's' {
+            return fast_word_starts_at(content, index - 1, floor)
+                && fast_eq4(content, index + 1, 'i', 't', 'c', 'h')
+                && fast_space_opens(content, index + 5)
+        }
+        return !fast_is_ident(prev)
+            && fast_eq4(content, index + 1, 'h', 'i', 'l', 'e')
+            && fast_space_opens(content, index + 5)
+    }
+    if b == 'l' {
+        return prev == 'e'
+            && fast_word_starts_at(content, index - 1, floor)
+            && fast_eq2(content, index + 1, 's', 'e')
+            && fast_space_opens(content, index + 3)
+    }
+    if b == '=' {
+        return (prev == '=' || prev == '!')
+            && fast_word_starts_at(content, index - 1, floor)
+            && fast_space_opens(content, index + 1)
+    }
+    if b == '|' {
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, '|', ' ')
+    }
+    if b == '&' {
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, '&', ' ')
+    }
+    false
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn basic_space_complexity_line_start(content: [u8], index: u64, b: u8) -> bool {
+    if b == 'f' {
+        fast_eq2(content, index + 1, 'o', 'r') && fast_c_opens(content, index + 3)
+    } else if b == 'w' {
+        fast_eq4(content, index + 1, 'h', 'i', 'l', 'e') && fast_space_opens(content, index + 5)
+    } else if b == '|' {
+        fast_eq2(content, index + 1, '|', ' ')
+    } else if b == '&' {
+        fast_eq2(content, index + 1, '&', ' ')
+    } else {
+        false
+    }
+}
+
+@overflow(wrap)
+priv fn css_code_state(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    floor: u64,
+    lut: [u8; 16],
+    disable_binary: bool,
+    mut tally: FastTally,
+) -> (u64, u8) {
+    let i = start_index
+    while i < end_point {
+        let at = std.bytes.find_stop_nibble(content, i, end_point, lut, HI_NIBBLE_LUT)
+        if at >= end_point {
+            break
+        }
+        i = at
+        let cur = content[i]
+        if cur == '\n' {
+            let next = fast_skip_blank_run(content, i, end_point)
+            if next + 1 >= end_point || lut_contains(LUT_C_NOCOMP, content[next]) {
+                return (i, S_CODE)
+            }
+            tally.lines += 1
+            tally.code += 1
+            i = next
+            continue
+        }
+        if cur == '"' {
+            if fast_byte_before(content, i, floor) != '\\' {
+                let (close_at, st) = fast_inline_string_1(content, i, end_point, floor, '"', false)
+                if st == S_STRING {
+                    return (close_at, S_STRING)
+                }
+                i = close_at + 1
+                continue
+            }
+            i += 1
+            continue
+        }
+        if cur == '/' {
+            if i + 1 < content.len() {
+                let nxt = content[i + 1]
+                if nxt == '/' {
+                    return (i, S_COMMENT_CODE)
+                }
+                if nxt == '*' {
+                    return (i + 1, S_MULTICOMMENT_CODE)
+                }
+            }
+            i += 1
+            continue
+        }
+        if cur == 0u8 {
+            if is_binary_at(i, cur, disable_binary) {
+                tally.binary = true
+                return (i, S_CODE)
+            }
+            i += 1
+            continue
+        }
+        if basic_space_complexity_anchored(content, i, floor, cur) {
+            tally.complexity += 1
+        }
+        i += 1
+    }
+    let out_i = if start_index < end_point { end_point - 1 } else { start_index }
+    (out_i, S_CODE)
+}
+
+@overflow(wrap)
+priv fn count_loop_css(
+    mut job: FileJob,
+    content: [u8],
+    bom_skip: u64,
+    end_point: u64,
+    cfg: Config,
+) -> bool {
+    let lut = if cfg.no_complexity { LUT_C_NOCOMP } else { LUT_CSS_FULL }
+    let no_comp = cfg.no_complexity
+    let disable_bin = cfg.disable_check_binary
+    let total = content.len()
+    let tally = FastTally {
+        ignore_header_comments: cfg.ignore_header_comments,
+        track_header_ranges: cfg.uloc_mode || cfg.max_mean,
+    }
+    let state = S_BLANK
+
+    let index = bom_skip
+    while index < total {
+        let cur = content[index]
+        if index < end_point && is_blank_run_byte(cur) {
+            index = fast_skip_blank_run(content, index, end_point)
+            cur = content[index]
+        }
+        if !is_ws_byte(cur) {
+            if state == S_CODE {
+                let (ni, ns) = css_code_state(content, index, end_point, bom_skip, lut, disable_bin, mut tally)
+                index = ni
+                state = ns
+            } else if state == S_STRING {
+                let (ni, ns) = fast_string_state_1(content, index, end_point, bom_skip, '"', false)
+                index = ni
+                state = ns
+            } else if state == S_COMMENT || state == S_COMMENT_CODE {
+                index = fast_line_comment_jump(content, index, end_point)
+            } else if state == S_MULTICOMMENT || state == S_MULTICOMMENT_CODE {
+                let (ni, ns) = fast_comment_state(content, index, end_point, state, b"*/", mut tally, mut job)
+                index = ni
+                state = ns
+            } else {
+                state = S_CODE
+                if lut_contains(lut, cur) {
+                    if cur == '/' {
+                        if index + 1 < total {
+                            let nxt = content[index + 1]
+                            if nxt == '/' {
+                                state = S_COMMENT
+                            } else if nxt == '*' {
+                                index += 1
+                                state = S_MULTICOMMENT
+                            }
+                        }
+                    } else if cur == '"' {
+                        state = S_STRING
+                    } else if !no_comp && basic_space_complexity_line_start(content, index, cur) {
+                        tally.complexity += 1
+                    }
+                }
+                if state == S_CODE && index + 1 < end_point {
+                    let (ni, ns) = css_code_state(content, index + 1, end_point, bom_skip, lut, disable_bin, mut tally)
+                    index = ni
+                    state = ns
+                }
+            }
+            if index >= total {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            if index < 10000 && tally.binary {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            cur = content[index]
+        }
+        if cur == '\n' || index >= end_point {
+            state = fast_finish_line(content, index, state, false, false, mut tally, mut job)
+        }
+        index += 1
+    }
+    fast_tally_flush(tally, mut job)
+    true
+}

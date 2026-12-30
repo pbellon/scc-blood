@@ -1,0 +1,208 @@
+/// Micro-benchmarks for `scc_blood` Waves 2A, 2B-1, and 2B-2.
+namespace scc_blood
+
+/// Benchmarks `count_lines` over a 4 KiB buffer.
+pub fn bench_count_lines(mut b: std.perf.Bencher) -> u64 {
+    let buf = std.bytes.Bytes.with_capacity(4096)
+    for _ in 0..64 {
+        buf.push_bytes(b"let x = 42 // sample line with sixty-three bytes of content!\n")
+    }
+    let data = buf.view_of()
+    b.set_bytes_per_iter(data.len())
+    let acc: u64 = 0
+    while b.step() {
+        acc = acc.wrapping_add(count_lines(data))
+    }
+    acc.black_box()
+}
+
+/// Benchmarks `decode_utf16_bom_into` on the common UTF-8 miss path (mirrors `encoding_test.go`).
+pub fn bench_decode_utf16_bom_miss(mut b: std.perf.Bencher) -> u64 {
+    let buf = std.bytes.Bytes.with_capacity(17000)
+    for _ in 0..1000 {
+        buf.push_bytes(b"SELECT * FROM t;\n")
+    }
+    let data = buf.view_of()
+    let out = std.bytes.Bytes.new()
+    b.set_bytes_per_iter(data.len())
+    let acc: u64 = 0
+    while b.step() {
+        if !decode_utf16_bom_into(data, mut out) {
+            acc = acc.wrapping_add(1)
+        }
+    }
+    acc.black_box()
+}
+
+/// Benchmarks RFC 7693 `blake2b_256` over a 4 KiB buffer.
+pub fn bench_blake2b_256(mut b: std.perf.Bencher) -> u64 {
+    let buf = std.bytes.Bytes.with_capacity(4096)
+    for i in 0u64..4096 {
+        buf.push_byte(((i * 31 + 7) % 256).to_u8())
+    }
+    let data = buf.view_of()
+    b.set_bytes_per_iter(data.len())
+    let acc: u64 = 0
+    while b.step() {
+        let digest = blake2b_256(data)
+        acc = acc.wrapping_add(digest[0].to_u64())
+    }
+    acc.black_box()
+}
+
+/// Benchmarks lazy O(log N) lookup + O(1) decode of built-in languages.
+pub fn bench_builtin_language_lookup(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0
+    while b.step() {
+        if builtin_language_by_name("Rust") is .Some(lang) {
+            acc = acc.wrapping_add(lang.complexity_checks.len())
+        }
+        if builtin_language_by_name("C++ Header") is .Some(lang) {
+            acc = acc.wrapping_add(lang.heuristics.len())
+        }
+        if builtin_language_by_name("Python") is .Some(lang) {
+            acc = acc.wrapping_add(lang.quotes.len())
+        }
+    }
+    acc.black_box()
+}
+
+/// Benchmarks Rust `Trie` matching across a representative code snippet.
+pub fn bench_trie_match_rust(mut b: std.perf.Bencher) -> u64 {
+    let .Some(rust_def) = builtin_language_by_name("Rust") else {
+        return 0
+    }
+    let feat = compile_language_feature(rust_def, false)
+    let sample = b"if x > 0 { /* nested /* comment */ */ let s = \"hello\"; foo()? } // end\n"
+    let slen = sample.len()
+    b.set_bytes_per_iter(slen)
+    let acc: u64 = 0
+    while b.step() {
+        for i in 0..slen {
+            if feat.token_first[sample[i].to_u64()] {
+                let m = trie_match(feat.tokens, sample[i..])
+                acc = acc.wrapping_add(m.typ.to_u64() + m.depth)
+            }
+        }
+    }
+    acc.black_box()
+}
+
+/// Benchmarks `.h` heuristic disambiguation on a plain C header (hot prefilter path).
+pub fn bench_determine_language_header(mut b: std.perf.Bencher) -> u64 {
+    let reg = LanguageRegistry.new(false)
+    let cands: Vec<str> = ["C Header", "C++ Header", "Objective C"]
+    let buf = std.bytes.Bytes.with_capacity(4096)
+    buf.push_bytes(b"#ifndef FOO_H\n#define FOO_H\n")
+    for _ in 0..80 {
+        buf.push_bytes(b"extern int compute_value(int a, int b, const char *name);\n")
+    }
+    buf.push_bytes(b"#endif\n")
+    let data = buf.view_of()
+    let _ = determine_language(mut reg, "", cands.view_of(), data)
+    b.set_bytes_per_iter(data.len())
+    let acc: u64 = 0
+    while b.step() {
+        let got = determine_language(mut reg, "", cands.view_of(), data)
+        acc = acc.wrapping_add(got.len())
+    }
+    acc.black_box()
+}
+
+/// Benchmarks full `count_stats` on an ~8 KiB Go source buffer.
+pub fn bench_count_stats_go(mut b: std.perf.Bencher) -> u64 {
+    let .Some(go_def) = builtin_language_by_name("Go") else {
+        return 0
+    }
+    let feat = compile_language_feature(go_def, false)
+    let cfg = default_config()
+    let buf = std.bytes.Bytes.with_capacity(8192)
+    for _ in 0..40 {
+        buf.push_bytes(b"// Package worker processes files concurrently.\nfunc process(items []int, flag bool) int {\n\ttotal := 0\n\tfor _, x := range items {\n\t\tif x > 0 && flag {\n\t\t\t/* accumulate non-zero */\n\t\t\ttotal += x\n\t\t} else if x == 0 {\n\t\t\ts := \"escaped \\\"quote\\\" // not comment\"\n\t\t\ttotal += len(s)\n\t\t}\n\t}\n\treturn total\n}\n\n")
+    }
+    let data = buf.view_of()
+    b.set_bytes_per_iter(data.len())
+    let uloc_out: Vec<u64> = []
+    let acc: u64 = 0
+    while b.step() {
+        let job = FileJob { language: "Go", bytes: data.len().to_i64() }
+        let _ = count_stats(mut job, data, feat, cfg, false, mut uloc_out)
+        acc = acc.wrapping_add(job.code.to_u64() + job.complexity.to_u64())
+    }
+    acc.black_box()
+}
+
+/// Benchmarks full `count_stats` on an ~8 KiB Rust source buffer (nested comments, raw strings, char literals, `?`).
+pub fn bench_count_stats_rust(mut b: std.perf.Bencher) -> u64 {
+    let .Some(rust_def) = builtin_language_by_name("Rust") else {
+        return 0
+    }
+    let feat = compile_language_feature(rust_def, false)
+    let cfg = default_config()
+    let buf = std.bytes.Bytes.with_capacity(8192)
+    for _ in 0..35 {
+        buf.push_bytes(b"// Lifetime and char-literal benchmark block\npub fn parse<'a, T: ?Sized>(input: &'a str, fallback: &'a T) -> Result<usize, ()> {\n    let quote = '\"';\n    let raw = r#\"has \" and /* inside\"#;\n    /* outer /* nested */ comment */\n    let mut n = raw.len();\n    for ch in input.chars() {\n        if ch == quote || ch == '\\'' {\n            n += check_item(ch)?;\n        }\n    }\n    Ok(n)\n}\n\n")
+    }
+    let data = buf.view_of()
+    b.set_bytes_per_iter(data.len())
+    let uloc_out: Vec<u64> = []
+    let acc: u64 = 0
+    while b.step() {
+        let job = FileJob { language: "Rust", bytes: data.len().to_i64() }
+        let _ = count_stats(mut job, data, feat, cfg, false, mut uloc_out)
+        acc = acc.wrapping_add(job.code.to_u64() + job.complexity.to_u64())
+    }
+    acc.black_box()
+}
+
+/// Benchmarks SWAR `count_loop_no_tokens` fast path on an ~8 KiB Plain Text buffer.
+pub fn bench_count_stats_notokens(mut b: std.perf.Bencher) -> u64 {
+    let .Some(txt_def) = builtin_language_by_name("Plain Text") else {
+        return 0
+    }
+    let feat = compile_language_feature(txt_def, false)
+    let cfg = default_config()
+    let buf = std.bytes.Bytes.with_capacity(8192)
+    for _ in 0..80 {
+        buf.push_bytes(b"line one of plain text documentation with normal words here\n    indented line two\n\n\t\nline five\n")
+    }
+    let data = buf.view_of()
+    b.set_bytes_per_iter(data.len())
+    let uloc_out: Vec<u64> = []
+    let acc: u64 = 0
+    while b.step() {
+        let job = FileJob { language: "Plain Text", bytes: data.len().to_i64() }
+        let _ = count_stats(mut job, data, feat, cfg, false, mut uloc_out)
+        acc = acc.wrapping_add(job.lines.to_u64() + job.blank.to_u64())
+    }
+    acc.black_box()
+}
+
+/// Benchmarks nested 5-tier `.gitignore` stack matching (`ignore_stack_match`).
+pub fn bench_gitignore_match(mut b: std.perf.Bencher) -> u64 {
+    let stack = IgnoreStack.new()
+    stack.gitignores.push(parse_gitignore(
+        b"*.o\n*.so\n*.pyc\nnode_modules/\ntarget/\ndist/\n**/build/*.js\n!src/keep.js\n",
+        "repo",
+    ))
+    stack.gitignores.push(parse_gitignore(b"*.generated.go\n!local_keep.o\n", "repo/src"))
+    let paths: [str; 8] = [
+        "repo/src/main.rs",
+        "repo/src/lib.o",
+        "repo/src/local_keep.o",
+        "repo/src/sub/build/out.js",
+        "repo/src/keep.js",
+        "repo/src/foo.generated.go",
+        "repo/target",
+        "repo/src/deep/nested/file.py",
+    ]
+    let acc: u64 = 0
+    while b.step() {
+        for p in paths {
+            if ignore_stack_match(stack, p, false) {
+                acc = acc.wrapping_add(1)
+            }
+        }
+    }
+    acc.black_box()
+}

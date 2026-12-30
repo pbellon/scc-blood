@@ -1,0 +1,78 @@
+[
+  {
+    "Name": "Ruby",
+    "Bytes": 88,
+    "CodeBytes": 0,
+    "Lines": 7,
+    "Code": 5,
+    "Comment": 1,
+    "Blank": 1,
+    "Complexity": 1,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Ruby",
+        "PossibleLanguages": [
+          "Ruby"
+        ],
+        "Filename": "app.rb",
+        "Extension": "rb",
+        "Location": "ref/scc/examples/countaspattern/app.rb",
+        "Symlocation": "",
+        "Bytes": 88,
+        "Lines": 7,
+        "Code": 5,
+        "Comment": 1,
+        "Blank": 1,
+        "Complexity": 1,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Ruby Spec",
+    "Bytes": 169,
+    "CodeBytes": 0,
+    "Lines": 9,
+    "Code": 7,
+    "Comment": 1,
+    "Blank": 1,
+    "Complexity": 1,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Ruby Spec",
+        "PossibleLanguages": [
+          "Ruby Spec"
+        ],
+        "Filename": "foo_spec.rb",
+        "Extension": "rb",
+        "Location": "ref/scc/examples/countaspattern/foo_spec.rb",
+        "Symlocation": "",
+        "Bytes": 169,
+        "Lines": 9,
+        "Code": 7,
+        "Comment": 1,
+        "Blank": 1,
+        "Complexity": 1,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  }
+]

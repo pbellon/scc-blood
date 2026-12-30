@@ -1,0 +1,78 @@
+[
+  {
+    "Name": "HTML",
+    "Bytes": 50,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 1,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "HTML",
+        "PossibleLanguages": [
+          "HTML"
+        ],
+        "Filename": "test.jsp",
+        "Extension": "jsp",
+        "Location": "ref/scc/examples/countas/test.jsp",
+        "Symlocation": "",
+        "Bytes": 50,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Java",
+    "Bytes": 54,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 1,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Java",
+        "PossibleLanguages": [
+          "Java"
+        ],
+        "Filename": "test.new",
+        "Extension": "new",
+        "Location": "ref/scc/examples/countas/test.new",
+        "Symlocation": "",
+        "Bytes": 54,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  }
+]

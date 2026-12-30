@@ -1,0 +1,40 @@
+[
+  {
+    "Name": "Java",
+    "Bytes": 6137,
+    "CodeBytes": 0,
+    "Lines": 186,
+    "Code": 117,
+    "Comment": 31,
+    "Blank": 38,
+    "Complexity": 26,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Java",
+        "PossibleLanguages": [
+          "Java"
+        ],
+        "Filename": "1.java",
+        "Extension": "java",
+        "Location": "ref/scc/examples/duplicates/1.java",
+        "Symlocation": "",
+        "Bytes": 6137,
+        "Lines": 186,
+        "Code": 117,
+        "Comment": 31,
+        "Blank": 38,
+        "Complexity": 26,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  }
+]

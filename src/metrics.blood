@@ -1,0 +1,694 @@
+/// Pure metrics, cost models (COCOMO & LOCOMO), size units, summary aggregation,
+/// ULOC/DRYness/MaxMean/Percentages, and exact `ref/scc` sorting.
+/// Exact port of `ref/scc/processor/{cocomo,locomo,summary_totals,formatters_cost,formatters,formatters_json}.go`.
+namespace scc_blood
+
+// ============================================================================
+// COCOMO (`ref/scc/processor/cocomo.go` & `formatters_cost.go:15-103`)
+// ============================================================================
+
+/// Resolved Basic COCOMO coefficients `[a, b, c, d]` and normalized project type name.
+pub struct CocomoCoeffs {
+    a: f64
+    b: f64
+    c: f64
+    d: f64
+    project_type: str
+}
+
+priv fn parse_f64_trimmed(s: str) -> Option<f64> {
+    let raw: [u8] = s
+    let trimmed = std.text.from_utf8_lossy(trim_ascii_ws(raw))
+    if trimmed.is_empty() {
+        return .None
+    }
+    (try std.num.parse_f64(trimmed)).ok()
+}
+
+priv fn split_commas(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let raw: [u8] = s
+    let n = raw.len()
+    let pos: u64 = 0
+    loop () {
+        let comma = std.bytes.find_byte(raw, pos, n, ',')
+        out.push(std.text.from_utf8_lossy(raw[pos..comma]))
+        if comma == n {
+            break
+        }
+        pos = comma + 1
+    }
+    out
+}
+
+/// Resolves Basic COCOMO coefficients (`organic`, `semi-detached`, `embedded`, or `custom,a,b,c,d`).
+/// Unknown or malformed types fall back to `organic` (`cocomo.go:38-43`, `cocomo_test.go`).
+pub fn resolve_cocomo_coeffs(project_type: str) -> CocomoCoeffs {
+    let low = ascii_lower_str(project_type)
+    if low == "organic" {
+        return CocomoCoeffs { a: 2.4, b: 1.05, c: 2.5, d: 0.38, project_type: "organic" }
+    }
+    if low == "semi-detached" {
+        return CocomoCoeffs { a: 3.0, b: 1.12, c: 2.5, d: 0.35, project_type: "semi-detached" }
+    }
+    if low == "embedded" {
+        return CocomoCoeffs { a: 3.6, b: 1.20, c: 2.5, d: 0.32, project_type: "embedded" }
+    }
+    let parts = split_commas(project_type)
+    if parts.len() == 5 && ascii_lower_str(parts[0]) == "custom" {
+        if parse_f64_trimmed(parts[1]) is .Some(a)
+            && parse_f64_trimmed(parts[2]) is .Some(b)
+            && parse_f64_trimmed(parts[3]) is .Some(c)
+            && parse_f64_trimmed(parts[4]) is .Some(d)
+        {
+            return CocomoCoeffs { a, b, c, d, project_type: project_type.clone() }
+        }
+    }
+    CocomoCoeffs { a: 2.4, b: 1.05, c: 2.5, d: 0.38, project_type: "organic" }
+}
+
+/// Basic COCOMO effort in person-months: `a * (sloc / 1000.0)^b * eaf`.
+pub fn estimate_effort(sloc: i64, eaf: f64, project_type: str) -> f64 {
+    let c = resolve_cocomo_coeffs(project_type)
+    c.a * std.f64.pow(sloc.to_f64() / 1000.0, c.b) * eaf
+}
+
+/// Basic COCOMO schedule in months: `c * effort^d`.
+pub fn estimate_schedule_months(effort: f64, project_type: str) -> f64 {
+    let c = resolve_cocomo_coeffs(project_type)
+    c.c * std.f64.pow(effort, c.d)
+}
+
+/// Basic COCOMO development cost: `effort * average_wage / 12.0 * overhead`.
+pub fn estimate_cost(effort: f64, average_wage: i64, overhead: f64) -> f64 {
+    effort * average_wage.to_f64() / 12.0 * overhead
+}
+
+/// Computes the complete `CocomoResult` for `sum_code` under `cfg`.
+pub fn compute_cocomo(sum_code: i64, cfg: Config) -> CocomoResult {
+    let effort = estimate_effort(sum_code, cfg.eaf, cfg.cocomo_project_type)
+    let schedule_months = estimate_schedule_months(effort, cfg.cocomo_project_type)
+    let people = if schedule_months > 0.0 { effort / schedule_months } else { 0.0 }
+    let cost = estimate_cost(effort, cfg.average_wage, cfg.overhead)
+    CocomoResult {
+        effort,
+        schedule_months,
+        people,
+        cost,
+    }
+}
+
+// ============================================================================
+// LOCOMO (`ref/scc/processor/locomo.go`)
+// ============================================================================
+
+/// Returns the LOCOMO preset for `name` (`large`, `medium`, `small`, `local`), defaulting to `medium`.
+pub fn get_locomo_preset(name: str) -> LocomoPreset {
+    let low = ascii_lower_str(name)
+    if low == "large" {
+        LocomoPreset { name: "large", input_price: 10.0, output_price: 30.0, tps: 30.0 }
+    } else if low == "small" {
+        LocomoPreset { name: "small", input_price: 0.5, output_price: 2.0, tps: 100.0 }
+    } else if low == "local" {
+        LocomoPreset { name: "local", input_price: 0.0, output_price: 0.0, tps: 15.0 }
+    } else {
+        LocomoPreset { name: "medium", input_price: 3.0, output_price: 15.0, tps: 50.0 }
+    }
+}
+
+/// Complexity density (`complexity / code`, or `0.0` when `code == 0`).
+pub fn locomo_complexity_density(complexity: i64, code: i64) -> f64 {
+    if code == 0 {
+        0.0
+    } else {
+        complexity.to_f64() / code.to_f64()
+    }
+}
+
+/// Input token complexity multiplier: `1 + sqrt(density) * complexity_weight`.
+pub fn locomo_complexity_factor(density: f64, complexity_weight: f64) -> f64 {
+    1.0 + std.f64.sqrt(density) * complexity_weight
+}
+
+/// Retry/iteration multiplier: `base_iterations + sqrt(density) * iteration_weight`.
+pub fn locomo_iteration_factor(density: f64, base_iterations: f64, iteration_weight: f64) -> f64 {
+    base_iterations + std.f64.sqrt(density) * iteration_weight
+}
+
+/// Computes the complete `LocomoResult` for `(sum_code, sum_complexity)` under `cfg`.
+pub fn compute_locomo(sum_code: i64, sum_complexity: i64, cfg: Config) -> LocomoResult {
+    let preset = get_locomo_preset(cfg.locomo_preset_name)
+    let input_price = if cfg.locomo_input_price_set { cfg.locomo_input_price } else { preset.input_price }
+    let output_price = if cfg.locomo_output_price_set { cfg.locomo_output_price } else { preset.output_price }
+    let tps = if cfg.locomo_tps_set && cfg.locomo_tps > 0.0 { cfg.locomo_tps } else { preset.tps }
+
+    let tokens_per_line = cfg.locomo_tokens_per_line
+    let base_input_per_line = cfg.locomo_base_input_per_line
+    let complexity_weight = cfg.locomo_complexity_weight
+    let base_iterations = cfg.locomo_iterations
+    let iteration_weight = cfg.locomo_iteration_weight
+
+    if !cfg.locomo_config.is_empty() {
+        let parts = split_commas(cfg.locomo_config)
+        if parts.len() == 5 {
+            if parse_f64_trimmed(parts[0]) is .Some(v0)
+                && parse_f64_trimmed(parts[1]) is .Some(v1)
+                && parse_f64_trimmed(parts[2]) is .Some(v2)
+                && parse_f64_trimmed(parts[3]) is .Some(v3)
+                && parse_f64_trimmed(parts[4]) is .Some(v4)
+            {
+                tokens_per_line = v0
+                base_input_per_line = v1
+                complexity_weight = v2
+                base_iterations = v3
+                iteration_weight = v4
+            }
+        }
+    }
+
+    let density = locomo_complexity_density(sum_complexity, sum_code)
+    let c_factor = locomo_complexity_factor(density, complexity_weight)
+    let i_factor = if cfg.locomo_cycles_set && cfg.locomo_cycles_override > 0.0 {
+        cfg.locomo_cycles_override
+    } else {
+        locomo_iteration_factor(density, base_iterations, iteration_weight)
+    }
+
+    let code_f = sum_code.to_f64()
+    let output_tokens = code_f * tokens_per_line * i_factor
+    let input_tokens = code_f * base_input_per_line * c_factor * i_factor
+    let cost = (input_tokens / 1_000_000.0) * input_price + (output_tokens / 1_000_000.0) * output_price
+    let generation_seconds = if tps > 0.0 { output_tokens / tps } else { 0.0 }
+    let review_hours = code_f * cfg.locomo_review_minutes_per_line / 60.0
+
+    LocomoResult {
+        input_tokens,
+        output_tokens,
+        cost,
+        generation_seconds,
+        review_hours,
+        average_complexity_mult: c_factor * i_factor,
+        iteration_factor: i_factor,
+        preset: preset.name,
+    }
+}
+
+// ============================================================================
+// Size Units (`ref/scc/processor/formatters_cost.go:135-201`)
+// ============================================================================
+
+/// Computed byte-size conversion matching `calculateSize` (`formatters_cost.go:135-178`).
+pub struct SizeResult {
+    megabytes: f64
+    unit_label: str
+    subtitle: str
+    imaginary: bool
+}
+
+priv fn is_leap_year(year: i64) -> bool {
+    if (year % 4) == 0 {
+        if (year % 100) == 0 {
+            (year % 400) == 0
+        } else {
+            true
+        }
+    } else {
+        false
+    }
+}
+
+/// Converts `sum_bytes` under `size_unit` (`binary`, `mixed`, `xkcd-*`, or fallback `SI`
+/// including `"si"` AND `"iec"` per `formatters_cost.go:169-173`).
+pub fn compute_size(sum_bytes: i64, size_unit: str, year: i64) -> SizeResult {
+    let low = ascii_lower_str(size_unit)
+    let sb = sum_bytes.to_f64()
+    if low == "binary" {
+        return SizeResult {
+            megabytes: sb / 1_048_576.0,
+            unit_label: "BINARY",
+            subtitle: "",
+            imaginary: false,
+        }
+    }
+    if low == "mixed" {
+        return SizeResult {
+            megabytes: sb / 1_024_000.0,
+            unit_label: "MIXED",
+            subtitle: "",
+            imaginary: false,
+        }
+    }
+    if low == "xkcd-kb" {
+        let div = if is_leap_year(year) { 1_000_000.0 } else { 1_048_576.0 }
+        return SizeResult {
+            megabytes: sb / div,
+            unit_label: "XKCD-KB",
+            subtitle: "1000 bytes during leap years, 1024 otherwise\n",
+            imaginary: false,
+        }
+    }
+    if low == "xkcd-kelly" {
+        return SizeResult {
+            megabytes: sb / (1012.0 * 1012.0),
+            unit_label: "XKCD-KELLY",
+            subtitle: "compromise between 1000 and 1024 bytes\n",
+            imaginary: false,
+        }
+    }
+    if low == "xkcd-imaginary" {
+        return SizeResult {
+            megabytes: 0.0,
+            unit_label: "XKCD-IMAGINARY",
+            subtitle: "used in quantum computing\n",
+            imaginary: true,
+        }
+    }
+    if low == "xkcd-intel" {
+        return SizeResult {
+            megabytes: sb / (1023.937528 * 1023.937528),
+            unit_label: "XKCD-INTEL",
+            subtitle: "calculated on pentium F.P.U.\n",
+            imaginary: false,
+        }
+    }
+    if low == "xkcd-drive" {
+        let s_raw = 908 - ((year - 2013) * 4)
+        let s = if s_raw < 908 { s_raw } else { 908 }
+        return SizeResult {
+            megabytes: sb / (s * s).to_f64(),
+            unit_label: "XKCD-DRIVE",
+            subtitle: "shrinks by 4 bytes every year for marketing reasons\n",
+            imaginary: false,
+        }
+    }
+    if low == "xkcd-bakers" {
+        return SizeResult {
+            megabytes: sb / (1152.0 * 1152.0),
+            unit_label: "XKCD-BAKERS",
+            subtitle: "9 bits to the byte since you're such a good customer\n",
+            imaginary: false,
+        }
+    }
+    // Default (including "si" AND unrecognized names like "iec"): SI 1_000_000 (`formatters_cost.go:169-173`).
+    SizeResult {
+        megabytes: sb / 1_000_000.0,
+        unit_label: "SI",
+        subtitle: "",
+        imaginary: false,
+    }
+}
+
+// ============================================================================
+// DRYness, MaxMean, Percentages, SummaryTotals & Sorting
+// ============================================================================
+
+/// DRYness ratio (`global_uloc / sum_lines`, or `0.0` when `sum_lines == 0`; NOT `* 100`).
+pub fn compute_dryness(global_uloc_count: u64, sum_lines: i64) -> f64 {
+    if sum_lines > 0 {
+        global_uloc_count.to_f64() / sum_lines.to_f64()
+    } else {
+        0.0
+    }
+}
+
+/// Computes `(max_line_len, mean_line_len)` matching `maxIn` / `meanIn` (`formatters_tabular.go:440-459`).
+pub fn compute_max_mean(lengths: [u64]) -> (u64, u64) {
+    if lengths.len() == 0 {
+        return (0, 0)
+    }
+    let max_v: u64 = 0
+    let sum_v: u64 = 0
+    for x in lengths {
+        if x > max_v {
+            max_v = x
+        }
+        sum_v += x
+    }
+    (max_v, sum_v / lengths.len())
+}
+
+/// Populates the 7 percentage fields on each `LanguageSummary` (`formatters_json.go:9-38`).
+pub fn add_language_percentages(mut languages: Vec<LanguageSummary>) {
+    let sum_files: i64 = 0
+    let sum_lines: i64 = 0
+    let sum_code: i64 = 0
+    let sum_comment: i64 = 0
+    let sum_blank: i64 = 0
+    let sum_complexity: i64 = 0
+    let sum_bytes: i64 = 0
+
+    for l in languages {
+        sum_files += l.count
+        sum_lines += l.lines
+        sum_code += l.code
+        sum_comment += l.comment
+        sum_blank += l.blank
+        sum_complexity += l.complexity
+        sum_bytes += l.bytes
+    }
+
+    for i in 0..languages.len() {
+        languages[i].file_percent = .Some(if sum_files != 0 { languages[i].count.to_f64() / sum_files.to_f64() * 100.0 } else { 0.0 })
+        languages[i].line_percent = .Some(if sum_lines != 0 { languages[i].lines.to_f64() / sum_lines.to_f64() * 100.0 } else { 0.0 })
+        languages[i].code_percent = .Some(if sum_code != 0 { languages[i].code.to_f64() / sum_code.to_f64() * 100.0 } else { 0.0 })
+        languages[i].comment_percent = .Some(if sum_comment != 0 { languages[i].comment.to_f64() / sum_comment.to_f64() * 100.0 } else { 0.0 })
+        languages[i].blank_percent = .Some(if sum_blank != 0 { languages[i].blank.to_f64() / sum_blank.to_f64() * 100.0 } else { 0.0 })
+        languages[i].complexity_percent = .Some(if sum_complexity != 0 { languages[i].complexity.to_f64() / sum_complexity.to_f64() * 100.0 } else { 0.0 })
+        languages[i].byte_percent = .Some(if sum_bytes != 0 { languages[i].bytes.to_f64() / sum_bytes.to_f64() * 100.0 } else { 0.0 })
+    }
+}
+
+/// Active complexity metric used for tabular display and `complexity` sort (`formatters.go:29-34`).
+@inline(always)
+pub fn active_complexity(complexity: i64, cognitive: i64, use_cognitive: bool) -> i64 {
+    if use_cognitive { cognitive } else { complexity }
+}
+
+/// Exact port of `sortLanguageSummary` (`ref/scc/processor/formatters.go:305-381`).
+/// All numeric sorts are descending with deterministic `name` ascending tie-breaker.
+pub fn sort_language_summaries(mut langs: Vec<LanguageSummary>, sort_by: str, cognitive: bool) {
+    let key = ascii_lower_str(sort_by)
+    if key == "name" || key == "names" || key == "language" || key == "languages" || key == "lang" || key == "langs" {
+        langs.sort_by { a, b => a.name.cmp(b.name) }
+    } else if key == "line" || key == "lines" {
+        langs.sort_by { a, b =>
+            let c = b.lines.cmp(a.lines)
+            if c is .Equal { a.name.cmp(b.name) } else { c }
+        }
+    } else if key == "blank" || key == "blanks" {
+        langs.sort_by { a, b =>
+            let c = b.blank.cmp(a.blank)
+            if c is .Equal { a.name.cmp(b.name) } else { c }
+        }
+    } else if key == "code" || key == "codes" {
+        langs.sort_by { a, b =>
+            let c = b.code.cmp(a.code)
+            if c is .Equal { a.name.cmp(b.name) } else { c }
+        }
+    } else if key == "comment" || key == "comments" {
+        langs.sort_by { a, b =>
+            let c = b.comment.cmp(a.comment)
+            if c is .Equal { a.name.cmp(b.name) } else { c }
+        }
+    } else if key == "complexity" || key == "complexitys" {
+        langs.sort_by { a, b =>
+            let av = active_complexity(a.complexity, a.cognitive, cognitive)
+            let bv = active_complexity(b.complexity, b.cognitive, cognitive)
+            let c = bv.cmp(av)
+            if c is .Equal { a.name.cmp(b.name) } else { c }
+        }
+    } else if key == "cognitive" || key == "cognitives" || key == "cog" {
+        langs.sort_by { a, b =>
+            let c = b.cognitive.cmp(a.cognitive)
+            if c is .Equal { a.name.cmp(b.name) } else { c }
+        }
+    } else if key == "byte" || key == "bytes" {
+        langs.sort_by { a, b =>
+            let c = b.bytes.cmp(a.bytes)
+            if c is .Equal { a.name.cmp(b.name) } else { c }
+        }
+    } else {
+        // `file`, `files`, and default (including unknown keys like `uloc`): `count` desc, `name` asc.
+        langs.sort_by { a, b =>
+            let c = b.count.cmp(a.count)
+            if c is .Equal { a.name.cmp(b.name) } else { c }
+        }
+    }
+}
+
+/// Exact port of `sortSummaryFiles` (`ref/scc/processor/formatters.go:36-71`).
+pub fn sort_summary_files(mut files: Vec<FileJob>, sort_by: str, cognitive: bool) {
+    let key = ascii_lower_str(sort_by)
+    if key == "name" || key == "names" || key == "language" || key == "languages" || key == "lang" || key == "langs" {
+        files.sort_by { a, b => a.location.cmp(b.location) }
+    } else if key == "blank" || key == "blanks" {
+        files.sort_by { a, b => b.blank.cmp(a.blank) }
+    } else if key == "code" || key == "codes" {
+        files.sort_by { a, b => b.code.cmp(a.code) }
+    } else if key == "comment" || key == "comments" {
+        files.sort_by { a, b => b.comment.cmp(a.comment) }
+    } else if key == "complexity" || key == "complexitys" || key == "comp" {
+        files.sort_by { a, b =>
+            let av = active_complexity(a.complexity, a.cognitive, cognitive)
+            let bv = active_complexity(b.complexity, b.cognitive, cognitive)
+            bv.cmp(av)
+        }
+    } else if key == "cognitive" || key == "cognitives" || key == "cog" {
+        files.sort_by { a, b => b.cognitive.cmp(a.cognitive) }
+    } else {
+        // `line`, `lines`, and default: `lines` desc.
+        files.sort_by { a, b => b.lines.cmp(a.lines) }
+    }
+}
+
+priv struct LangBucket {
+    summary: LanguageSummary
+    uloc: Set<u64>
+}
+
+/// Finalized, sorted aggregation output ready for formatters.
+pub struct RunSummary {
+    languages: Vec<LanguageSummary>
+    global_uloc: u64
+    sum_files: i64
+    sum_lines: i64
+    sum_code: i64
+    sum_comment: i64
+    sum_blank: i64
+    sum_complexity: i64
+    sum_cognitive: i64
+    sum_bytes: i64
+}
+
+/// Options controlling what per-file detail `SummaryTotals` retains during aggregation.
+@derive(Copy, Eq)
+pub struct SummaryOptions {
+    keep_files: bool = false
+    keep_line_length: bool = false
+    weighted: bool = false
+    uloc_mode: bool = false
+}
+
+/// Aggregated per-language and run-wide totals (`ref/scc/processor/summary_totals.go`).
+/// Supports per-worker local accumulation + deterministic `merge` for parallel `PoolTasks` execution.
+pub struct SummaryTotals {
+    keep_files: bool
+    keep_line_length: bool
+    weighted: bool
+    uloc_mode: bool
+    lang_idx: Map<str, u64>
+    buckets: Vec<LangBucket>
+    global_uloc: Set<u64>
+    sum_files: i64 = 0
+    sum_lines: i64 = 0
+    sum_code: i64 = 0
+    sum_comment: i64 = 0
+    sum_blank: i64 = 0
+    sum_complexity: i64 = 0
+    sum_cognitive: i64 = 0
+    sum_bytes: i64 = 0
+}
+
+pub fn SummaryTotals.new(opts: SummaryOptions) -> SummaryTotals {
+    SummaryTotals {
+        keep_files: opts.keep_files,
+        keep_line_length: opts.keep_line_length,
+        weighted: opts.weighted,
+        uloc_mode: opts.uloc_mode,
+        lang_idx: Map.new(),
+        buckets: [],
+        global_uloc: Set.new(),
+    }
+}
+
+priv fn ensure_lang_bucket(mut t: SummaryTotals, lang: str) -> u64 {
+    if t.lang_idx.lookup_str(lang) is .Some(idx) {
+        return idx
+    }
+    let idx = t.buckets.len()
+    t.lang_idx.insert(lang.clone(), idx)
+    t.buckets.push(LangBucket {
+        summary: LanguageSummary { name: lang.clone() },
+        uloc: Set.new(),
+    })
+    idx
+}
+
+/// Folds one counted `FileJob` by view when `!t.keep_files` (avoids per-file `FileJob` allocation).
+priv fn summary_add_file_view(mut t: SummaryTotals, job: FileJob, uloc_hashes: [u64]) {
+    t.sum_files += 1
+    t.sum_lines += job.lines
+    t.sum_code += job.code
+    t.sum_comment += job.comment
+    t.sum_blank += job.blank
+    t.sum_complexity += job.complexity
+    t.sum_cognitive += job.cognitive
+    t.sum_bytes += job.bytes
+
+    let idx = ensure_lang_bucket(mut t, job.language)
+    if t.uloc_mode {
+        if job.bytes == 0 && uloc_hashes.len() == 0 {
+            let empty_h = std.hash.xxh64(b"", 0u64)
+            let _ = t.global_uloc.insert(empty_h)
+            let _ = t.buckets[idx].uloc.insert(empty_h)
+        } else {
+            for h in uloc_hashes {
+                let _ = t.global_uloc.insert(h)
+                let _ = t.buckets[idx].uloc.insert(h)
+            }
+        }
+    }
+
+    t.buckets[idx].summary.bytes += job.bytes
+    t.buckets[idx].summary.lines += job.lines
+    t.buckets[idx].summary.code += job.code
+    t.buckets[idx].summary.comment += job.comment
+    t.buckets[idx].summary.blank += job.blank
+    t.buckets[idx].summary.complexity += job.complexity
+    t.buckets[idx].summary.cognitive += job.cognitive
+    t.buckets[idx].summary.count += 1
+    if t.keep_line_length {
+        for ll in job.line_length {
+            t.buckets[idx].summary.line_length.push(ll)
+        }
+    }
+}
+
+/// Folds one counted `FileJob` (and its per-file `uloc_hashes` when `uloc_mode` is true) into `t`.
+pub fn SummaryTotals.add_file(mut t: SummaryTotals, move job: FileJob, uloc_hashes: [u64]) {
+    t.sum_files += 1
+    t.sum_lines += job.lines
+    t.sum_code += job.code
+    t.sum_comment += job.comment
+    t.sum_blank += job.blank
+    t.sum_complexity += job.complexity
+    t.sum_cognitive += job.cognitive
+    t.sum_bytes += job.bytes
+
+    let fjob = job
+    if t.weighted {
+        fjob.weighted_complexity = if fjob.code != 0 {
+            (fjob.complexity.to_f64() / fjob.code.to_f64()) * 100.0
+        } else {
+            0.0
+        }
+    }
+
+    let idx = ensure_lang_bucket(mut t, fjob.language)
+    if t.uloc_mode {
+        // Exact Go `processFile` quirk (`workers.go:1868`): even a 0-byte file feeds `""` into
+        // global & per-language ULOC maps (while per-file `job.uloc` stays 0).
+        if fjob.bytes == 0 && uloc_hashes.len() == 0 {
+            let empty_h = std.hash.xxh64(b"", 0u64)
+            let _ = t.global_uloc.insert(empty_h)
+            let _ = t.buckets[idx].uloc.insert(empty_h)
+        } else {
+            for h in uloc_hashes {
+                let _ = t.global_uloc.insert(h)
+                let _ = t.buckets[idx].uloc.insert(h)
+            }
+        }
+    }
+
+    t.buckets[idx].summary.bytes += fjob.bytes
+    t.buckets[idx].summary.lines += fjob.lines
+    t.buckets[idx].summary.code += fjob.code
+    t.buckets[idx].summary.comment += fjob.comment
+    t.buckets[idx].summary.blank += fjob.blank
+    t.buckets[idx].summary.complexity += fjob.complexity
+    t.buckets[idx].summary.cognitive += fjob.cognitive
+    t.buckets[idx].summary.count += 1
+    if t.keep_line_length {
+        for ll in fjob.line_length {
+            t.buckets[idx].summary.line_length.push(ll)
+        }
+    }
+    if t.keep_files {
+        t.buckets[idx].summary.files.push(move fjob)
+    }
+}
+
+/// Merges another worker's `SummaryTotals` into `t` (order-independent, associative).
+pub fn SummaryTotals.merge(mut t: SummaryTotals, move other: SummaryTotals) {
+    t.sum_files += other.sum_files
+    t.sum_lines += other.sum_lines
+    t.sum_code += other.sum_code
+    t.sum_comment += other.sum_comment
+    t.sum_blank += other.sum_blank
+    t.sum_complexity += other.sum_complexity
+    t.sum_cognitive += other.sum_cognitive
+    t.sum_bytes += other.sum_bytes
+
+    if t.uloc_mode {
+        other.global_uloc.for_each { h =>
+            let _ = t.global_uloc.insert(h)
+        }
+    }
+
+    for b in move other.buckets {
+        if t.lang_idx.lookup_str(b.summary.name) is .Some(idx) {
+            t.buckets[idx].summary.bytes += b.summary.bytes
+            t.buckets[idx].summary.lines += b.summary.lines
+            t.buckets[idx].summary.code += b.summary.code
+            t.buckets[idx].summary.comment += b.summary.comment
+            t.buckets[idx].summary.blank += b.summary.blank
+            t.buckets[idx].summary.complexity += b.summary.complexity
+            t.buckets[idx].summary.cognitive += b.summary.cognitive
+            t.buckets[idx].summary.count += b.summary.count
+            for ll in b.summary.line_length {
+                t.buckets[idx].summary.line_length.push(ll)
+            }
+            for fj in move b.summary.files {
+                t.buckets[idx].summary.files.push(move fj)
+            }
+            if t.uloc_mode {
+                b.uloc.for_each { h =>
+                    let _ = t.buckets[idx].uloc.insert(h)
+                }
+            }
+        } else {
+            let idx = t.buckets.len()
+            t.lang_idx.insert(b.summary.name.clone(), idx)
+            t.buckets.push(move b)
+        }
+    }
+}
+
+/// Finalizes per-language summaries (attaching per-language ULOC counts, sorting, and optional percentages).
+pub fn SummaryTotals.finalize(move t: SummaryTotals, cfg: Config) -> RunSummary {
+    let global_uloc = t.global_uloc.len()
+    let uloc_mode = t.uloc_mode
+    let sum_files = t.sum_files
+    let sum_lines = t.sum_lines
+    let sum_code = t.sum_code
+    let sum_comment = t.sum_comment
+    let sum_blank = t.sum_blank
+    let sum_complexity = t.sum_complexity
+    let sum_cognitive = t.sum_cognitive
+    let sum_bytes = t.sum_bytes
+
+    let out = Vec.with_capacity<LanguageSummary>(t.buckets.len())
+    for b in move t.buckets {
+        let s = b.summary
+        if uloc_mode {
+            s.uloc = b.uloc.len()
+        }
+        out.push(move s)
+    }
+    sort_language_summaries(mut out, cfg.sort_by, cfg.cognitive)
+    if cfg.percent {
+        add_language_percentages(mut out)
+    }
+    RunSummary {
+        languages: out,
+        global_uloc,
+        sum_files,
+        sum_lines,
+        sum_code,
+        sum_comment,
+        sum_blank,
+        sum_complexity,
+        sum_cognitive,
+        sum_bytes,
+    }
+}

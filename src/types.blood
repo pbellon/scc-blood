@@ -1,0 +1,389 @@
+/// Core data structures, constants, and configuration defaults for `scc_blood`.
+/// Matches `ref/scc/processor/{structs,processor,cocomo,locomo}.go` and `ref/scc/config.go`.
+namespace scc_blood
+
+/// Matches `ref/scc/processor/processor.go` Version.
+pub const SCC_VERSION: str = "4.2.0 (beta)"
+
+/// Synthetic language label used before shebang resolution.
+pub const SHEBANG_LANGUAGE: str = "#!"
+
+/// Language category used under `--count-unsupported`.
+pub const UNKNOWN_LANGUAGE: str = "Unknown"
+
+// Trie token types (`ref/scc/processor/structs.go:20-33`).
+pub const T_NONE: u8 = 0
+pub const T_STRING: u8 = 1
+pub const T_SL_COMMENT: u8 = 2
+pub const T_ML_COMMENT: u8 = 3
+pub const T_COMPLEXITY: u8 = 4
+pub const T_COMPLEXITY_POSTFIX: u8 = 5
+pub const T_CODE: u8 = 6
+pub const T_HEREDOC: u8 = 7
+
+// Per-byte classification constants (`ref/scc/processor/structs.go:38-43`).
+pub const BYTE_TYPE_BLANK: u8 = 0
+pub const BYTE_TYPE_CODE: u8 = 1
+pub const BYTE_TYPE_COMMENT: u8 = 2
+pub const BYTE_TYPE_STRING: u8 = 3
+
+// Counting FSM state identifiers (`ref/scc/processor/workers.go:22-32`).
+pub const S_BLANK: u8 = 1
+pub const S_CODE: u8 = 2
+pub const S_COMMENT: u8 = 3
+pub const S_COMMENT_CODE: u8 = 4
+pub const S_MULTICOMMENT: u8 = 5
+pub const S_MULTICOMMENT_CODE: u8 = 6
+pub const S_MULTICOMMENT_BLANK: u8 = 7
+pub const S_STRING: u8 = 8
+pub const S_DOC_STRING: u8 = 9
+
+/// Multi-line comment delimiter pair `[open, close]`.
+@derive(Eq)
+pub struct MultiLinePair {
+    open: str
+    close: str
+}
+
+/// String quote rule matching `processor.Quote` in `ref/scc/processor/structs.go:46-56`.
+@derive(Eq)
+pub struct QuoteDef {
+    start: str
+    end: str
+    ignore_escape: bool = false
+    doc_string: bool = false
+    delimited: bool = false
+}
+
+/// Language disambiguation heuristic matching `processor.Heuristic` in `ref/scc/processor/structs.go:63-75`.
+@derive(Eq)
+pub struct HeuristicDef {
+    pattern: str
+    literals: Vec<str> = []
+    anchored: bool = false
+}
+
+/// Complete language definition covering all 20 fields in `ref/scc/languages.json`
+/// plus `name` and `extension_file` (`ref/scc/processor/structs.go:78-131`).
+@derive(Eq)
+pub struct LanguageDef {
+    name: str
+    line_comment: Vec<str> = []
+    complexity_checks: Vec<str> = []
+    complexity_checks_postfix: Vec<str> = []
+    complexity_checks_postfix_excludes: Vec<str> = []
+    extensions: Vec<str> = []
+    multi_line: Vec<MultiLinePair> = []
+    quotes: Vec<QuoteDef> = []
+    keywords: Vec<str> = []
+    heuristics: Vec<HeuristicDef> = []
+    filenames: Vec<str> = []
+    shebangs: Vec<str> = []
+    extension_file: bool = false
+    nested_multi_line: bool = false
+    line_splice: bool = false
+    escape: str = ""
+    doubled_quote: bool = false
+    closer_escapes: str = ""
+    case_insensitive: bool = false
+    comment_is_word: bool = false
+    code_tokens: Vec<str> = []
+    heredoc: bool = false
+}
+
+/// Classification of a single counted line (`ref/scc/processor/workers.go:43-50`).
+@derive(Copy, Eq)
+pub enum LineType {
+    Blank
+    Code
+    Comment
+}
+
+/// Contiguous 1-based physical line span used by `--ignore-header-comments`.
+@derive(Copy, Eq)
+pub struct LineRange {
+    start: u64
+    count: u64
+}
+
+/// Pattern interpretation mode for `--count-as-pattern` (`ref/scc/processor/processor.go:230-239`).
+@derive(Copy, Eq)
+pub enum MatchEngine {
+    Glob
+    Regex
+}
+
+/// Typed `--count-as-pattern` rule (`ref/scc/processor/processor.go:244-249`).
+@derive(Eq)
+pub struct CountRule {
+    engine: MatchEngine = .Glob
+    pattern: str
+    name: str
+    base_language: str
+}
+
+/// Content-matching remap rule (`--remap-all` / `--remap-unknown`, `ref/scc/processor/processor.go:172-175`).
+@derive(Eq)
+pub struct RemapRule {
+    pattern: Vec<u8>
+    language: str
+}
+
+/// Supported CLI output formats (`--format`).
+@derive(Copy, Eq)
+pub enum OutputFormat {
+    Tabular
+    Wide
+    Json
+    Json2
+    Csv
+    CsvStream
+    ClocYaml
+    Html
+    HtmlTable
+    Sql
+    SqlInsert
+    OpenMetrics
+}
+
+/// Supported sort keys (`--sort`).
+@derive(Copy, Eq)
+pub enum SortBy {
+    Files
+    Name
+    Lines
+    Blanks
+    Code
+    Comments
+    Complexity
+    Cognitive
+}
+
+/// Supported size units (`--size-unit`).
+@derive(Copy, Eq)
+pub enum SizeUnit {
+    Si
+    Binary
+    Mixed
+    XkcdKb
+    XkcdKelly
+    XkcdImaginary
+    XkcdIntel
+    XkcdDrive
+    XkcdBakers
+}
+
+/// Per-file counting result matching `processor.FileJob` (`ref/scc/processor/structs.go:187-217`).
+/// Raw file content is intentionally held in per-worker reusable `Bytes` buffers rather than stored here.
+pub struct FileJob {
+    language: str = ""
+    possible_languages: Vec<str> = []
+    filename: str = ""
+    extension: str = ""
+    location: str = ""
+    symlocation: str = ""
+    bytes: i64 = 0
+    lines: i64 = 0
+    code: i64 = 0
+    comment: i64 = 0
+    blank: i64 = 0
+    complexity: i64 = 0
+    cognitive: i64 = 0
+    weighted_complexity: f64 = 0.0
+    binary: bool = false
+    minified: bool = false
+    generated: bool = false
+    end_point: u64 = 0
+    uloc: u64 = 0
+    line_length: Vec<u64> = []
+    header_comment_count: i64 = 0
+    header_comment_ranges: Vec<LineRange> = []
+}
+
+/// Per-language aggregated result matching `processor.LanguageSummary` (`ref/scc/processor/structs.go:265-287`).
+pub struct LanguageSummary {
+    name: str
+    bytes: i64 = 0
+    code_bytes: i64 = 0
+    lines: i64 = 0
+    code: i64 = 0
+    comment: i64 = 0
+    blank: i64 = 0
+    complexity: i64 = 0
+    cognitive: i64 = 0
+    count: i64 = 0
+    weighted_complexity: f64 = 0.0
+    files: Vec<FileJob> = []
+    line_length: Vec<u64> = []
+    uloc: u64 = 0
+    code_percent: Option<f64> = .None
+    comment_percent: Option<f64> = .None
+    blank_percent: Option<f64> = .None
+    line_percent: Option<f64> = .None
+    complexity_percent: Option<f64> = .None
+    byte_percent: Option<f64> = .None
+    file_percent: Option<f64> = .None
+}
+
+/// Computed Basic COCOMO estimate (`ref/scc/processor/cocomo.go`).
+@derive(Copy)
+pub struct CocomoResult {
+    effort: f64
+    schedule_months: f64
+    people: f64
+    cost: f64
+}
+
+/// Pricing and throughput preset for LOCOMO (`ref/scc/processor/locomo.go:18-23`).
+pub struct LocomoPreset {
+    name: str
+    input_price: f64
+    output_price: f64
+    tps: f64
+}
+
+/// Computed LOCOMO estimate (`ref/scc/processor/locomo.go:37-46`).
+pub struct LocomoResult {
+    input_tokens: f64
+    output_tokens: f64
+    cost: f64
+    generation_seconds: f64
+    review_hours: f64
+    average_complexity_mult: f64
+    iteration_factor: f64
+    preset: str
+}
+
+/// Runtime configuration matching `ref/scc/config.go` and `ref/scc/processor/processor.go` defaults.
+pub struct Config {
+    // Output & formatting
+    format: str = "tabular"
+    format_multi: str = ""
+    file_output: str = ""
+    report_out: str = ""
+    sql_project: str = ""
+    wide: bool = false
+    by_file: bool = false
+    sort_by: str = "files"
+    ci: bool = false
+    no_hborder: bool = false
+    percent: bool = false
+    max_mean: bool = false
+    uloc_mode: bool = false
+    dryness: bool = false
+    jobs: u64 = 0
+
+    // Counting & complexity
+    no_complexity: bool = false
+    cognitive: bool = false
+    no_duplicates: bool = false
+    disable_check_binary: bool = false
+    ignore_header_comments: bool = false
+    generic_counter_only: bool = false
+    list_counters: bool = false
+    print_languages: bool = false
+
+    // Minified / generated / large files
+    minified_generated: bool = false
+    minified: bool = false
+    generated: bool = false
+    ignore_minified_generated: bool = false
+    ignore_minified: bool = false
+    ignore_generated: bool = false
+    min_gen_line_length: u64 = 255
+    generated_dirs: Vec<str> = []
+    generated_markers: Vec<str> = []
+    no_large: bool = false
+    large_line_count: i64 = 40000
+    large_byte_count: i64 = 1000000
+
+    // Walking, ignores & filters
+    no_gitignore: bool = false
+    no_ignore: bool = false
+    no_scc_ignore: bool = false
+    no_gitmodule: bool = false
+    count_ignore: bool = false
+    count_unsupported: bool = false
+    include_symlinks: bool = false
+    expand_globs: bool = false
+    ignore_files: Vec<str> = []
+    path_deny_list: Vec<str> = []
+    exclude_filename: Vec<str> = []
+    allow_list_extensions: Vec<str> = []
+    exclude_list_extensions: Vec<str> = []
+    exclude_patterns: Vec<str> = []
+
+    // Custom languages & remapping
+    count_as: str = ""
+    count_as_pattern: Vec<str> = []
+    count_rules: Vec<CountRule> = []
+    languages_files: Vec<str> = []
+    remap_all: str = ""
+    remap_unknown: str = ""
+
+    // COCOMO / LOCOMO / Size
+    no_cocomo: bool = false
+    cocomo_project_type: str = "organic"
+    average_wage: i64 = 56286
+    overhead: f64 = 2.4
+    eaf: f64 = 1.0
+    sloccount_format: bool = false
+    currency_symbol: str = "$"
+    no_size: bool = false
+    size_unit: str = "si"
+    locomo: bool = false
+    cost_comparison: bool = false
+    locomo_preset_name: str = "medium"
+    locomo_review_minutes_per_line: f64 = 0.01
+    locomo_config: str = ""
+    locomo_tokens_per_line: f64 = 10.0
+    locomo_base_input_per_line: f64 = 20.0
+    locomo_complexity_weight: f64 = 5.0
+    locomo_iterations: f64 = 1.5
+    locomo_iteration_weight: f64 = 2.0
+    locomo_input_price: f64 = 0.0
+    locomo_input_price_set: bool = false
+    locomo_output_price: f64 = 0.0
+    locomo_output_price_set: bool = false
+    locomo_tps: f64 = 0.0
+    locomo_tps_set: bool = false
+    locomo_cycles_override: f64 = 0.0
+    locomo_cycles_set: bool = false
+
+    // Diagnostics & target paths
+    verbose: bool = false
+    debug: bool = false
+    trace: bool = false
+    dir_file_paths: Vec<str> = []
+}
+
+/// Built-in default `--exclude-dir` entries (`ref/scc/config.go:42`).
+pub fn default_exclude_dirs() -> Vec<str> {
+    [".git", ".hg", ".svn"]
+}
+
+/// Built-in default `--exclude-file` entries (`ref/scc/config.go:43`).
+pub fn default_exclude_files() -> Vec<str> {
+    [
+        "package-lock.json",
+        "Cargo.lock",
+        "yarn.lock",
+        "pubspec.lock",
+        "Podfile.lock",
+        "pnpm-lock.yaml",
+    ]
+}
+
+/// Built-in default `--generated-markers` entries (`ref/scc/config.go:44`).
+pub fn default_generated_markers() -> Vec<str> {
+    ["do not edit", "<auto-generated />"]
+}
+
+/// Constructs a `Config` populated with exact `ref/scc` defaults.
+pub fn default_config() -> Config {
+    Config {
+        path_deny_list: default_exclude_dirs(),
+        exclude_filename: default_exclude_files(),
+        generated_markers: default_generated_markers(),
+    }
+}

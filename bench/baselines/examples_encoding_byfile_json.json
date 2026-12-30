@@ -1,0 +1,106 @@
+[
+  {
+    "Name": "SQL",
+    "Bytes": 265,
+    "CodeBytes": 0,
+    "Lines": 8,
+    "Code": 8,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 4,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "SQL",
+        "PossibleLanguages": [
+          "SQL"
+        ],
+        "Filename": "utf16be_bom.sql",
+        "Extension": "sql",
+        "Location": "ref/scc/examples/encoding/utf16be_bom.sql",
+        "Symlocation": "",
+        "Bytes": 88,
+        "Lines": 2,
+        "Code": 2,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "SQL",
+        "PossibleLanguages": [
+          "SQL"
+        ],
+        "Filename": "utf16le_bom.sql",
+        "Extension": "sql",
+        "Location": "ref/scc/examples/encoding/utf16le_bom.sql",
+        "Symlocation": "",
+        "Bytes": 88,
+        "Lines": 2,
+        "Code": 2,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "SQL",
+        "PossibleLanguages": [
+          "SQL"
+        ],
+        "Filename": "utf8.sql",
+        "Extension": "sql",
+        "Location": "ref/scc/examples/encoding/utf8.sql",
+        "Symlocation": "",
+        "Bytes": 43,
+        "Lines": 2,
+        "Code": 2,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "SQL",
+        "PossibleLanguages": [
+          "SQL"
+        ],
+        "Filename": "utf8_bom.sql",
+        "Extension": "sql",
+        "Location": "ref/scc/examples/encoding/utf8_bom.sql",
+        "Symlocation": "",
+        "Bytes": 46,
+        "Lines": 2,
+        "Code": 2,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  }
+]

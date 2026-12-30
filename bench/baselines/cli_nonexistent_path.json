@@ -1,0 +1,8 @@
+{
+  "expect_nonzero": true,
+  "oracle_returncode": 1,
+  "oracle_stdout_sample": [
+    "file or directory could not be read: bench/does_not_exist_xyz"
+  ],
+  "oracle_stderr_sample": []
+}

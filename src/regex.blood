@@ -1,0 +1,900 @@
+/// Pure-Blood linear-time Thompson NFA regex engine (RE2 subset) and glob/byte helpers.
+/// Powers built-in & custom language heuristics, `--count-as-pattern`, and `--not-match`.
+namespace scc_blood
+
+/// Error returned when compiling a malformed regular expression.
+pub struct RegexError {
+    message: str
+}
+
+/// ASCII lowercase for a single byte.
+@inline(always)
+pub fn ascii_lower_byte(b: u8) -> u8 {
+    if b >= 'A' && b <= 'Z' { b + 32 } else { b }
+}
+
+/// ASCII uppercase for a single byte.
+@inline(always)
+pub fn ascii_upper_byte(b: u8) -> u8 {
+    if b >= 'a' && b <= 'z' { b - 32 } else { b }
+}
+
+/// Returns an ASCII-lowercased copy of `s` (preserving non-ASCII UTF-8 bytes verbatim).
+pub fn ascii_lower_str(s: str) -> str {
+    let raw: [u8] = s
+    let changed = for b in raw {
+        if b >= 'A' && b <= 'Z' {
+            break true
+        }
+    } else {
+        false
+    }
+    if !changed {
+        return s.clone()
+    }
+    let out = std.bytes.Bytes.with_capacity(raw.len())
+    for b in raw {
+        out.push_byte(ascii_lower_byte(b))
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// ASCII case-insensitive equality (`strings.EqualFold` on ASCII tokens).
+pub fn ascii_eq_fold(a: str, b: str) -> bool {
+    let ab: [u8] = a
+    let bb: [u8] = b
+    if ab.len() != bb.len() {
+        return false
+    }
+    for i in 0..ab.len() {
+        if ascii_lower_byte(ab[i]) != ascii_lower_byte(bb[i]) {
+            return false
+        }
+    }
+    true
+}
+
+/// Reports whether `haystack` starts with `prefix`.
+@inline(always)
+pub fn bytes_has_prefix(haystack: [u8], prefix: [u8]) -> bool {
+    haystack.len() >= prefix.len() && std.bytes.eq(haystack[..prefix.len()], prefix)
+}
+
+/// Reports whether `haystack` contains `needle` as a contiguous byte slice (AVX2 `std.bytes.find`).
+@inline(always)
+pub fn bytes_contains(haystack: [u8], needle: [u8]) -> bool {
+    needle.len() == 0 || std.bytes.find(haystack, 0, haystack.len(), needle) < haystack.len()
+}
+
+/// Full-string glob match matching `globToRegex` in `ref/scc/processor/processor.go:732-751`:
+/// `*` matches any run of non-newline bytes, `?` matches any single non-newline UTF-8 scalar,
+/// all other bytes match literally.
+pub fn glob_match(pattern: [u8], text: [u8]) -> bool {
+    let plen = pattern.len()
+    let tlen = text.len()
+    let pi: u64 = 0
+    let ti: u64 = 0
+    let star_pi: Option<u64> = .None
+    let star_ti: u64 = 0
+
+    while ti < tlen {
+        if pi < plen && pattern[pi] == '*' {
+            star_pi = .Some(pi)
+            star_ti = ti
+            pi += 1
+        } else if pi < plen && pattern[pi] == '?' && text[ti] != '\n' {
+            pi += 1
+            ti += utf8_char_len(text, ti)
+        } else if pi < plen && pattern[pi] == text[ti] {
+            pi += 1
+            ti += 1
+        } else if star_pi is .Some(sp) {
+            if text[star_ti] == '\n' {
+                return false
+            }
+            star_ti += 1
+            ti = star_ti
+            pi = sp + 1
+        } else {
+            return false
+        }
+    }
+    while pi < plen && pattern[pi] == '*' {
+        pi += 1
+    }
+    pi == plen
+}
+
+priv fn utf8_char_len(bytes: [u8], at: u64) -> u64 {
+    let b = bytes[at]
+    let step: u64 = if b < 0x80 {
+        1
+    } else if (b & 0xE0) == 0xC0 {
+        2
+    } else if (b & 0xF0) == 0xE0 {
+        3
+    } else if (b & 0xF8) == 0xF0 {
+        4
+    } else {
+        1
+    }
+    if at + step <= bytes.len() { step } else { 1 }
+}
+
+// ============================================================================
+// Thompson NFA Regex Compiler & Executor
+// ============================================================================
+
+@derive(Copy, Eq)
+priv struct ByteSet {
+    words: [u64; 4]
+}
+
+priv fn byte_set_empty() -> ByteSet {
+    ByteSet { words: [0u64; 4] }
+}
+
+priv fn byte_set_add(mut s: ByteSet, b: u8) {
+    let u = b.to_u64()
+    let w = u >> 6
+    let bit = u & 63
+    s.words[w] = s.words[w] | (1u64 << bit)
+}
+
+priv fn byte_set_add_range(mut s: ByteSet, lo: u8, hi: u8) {
+    let cur = lo.to_u64()
+    let end = hi.to_u64()
+    while cur <= end {
+        byte_set_add(mut s, cur.to_u8())
+        cur += 1
+    }
+}
+
+priv fn byte_set_invert(mut s: ByteSet) {
+    for i in 0u64..4 {
+        s.words[i] = ~s.words[i]
+    }
+}
+
+priv fn byte_set_fold_ascii(mut s: ByteSet) {
+    for c in 65u64..91 {
+        let lower = (c + 32).to_u8()
+        let upper = c.to_u8()
+        if byte_set_has(s, upper) || byte_set_has(s, lower) {
+            byte_set_add(mut s, upper)
+            byte_set_add(mut s, lower)
+        }
+    }
+}
+
+@inline(always)
+priv fn byte_set_has(s: ByteSet, b: u8) -> bool {
+    let u = b.to_u64()
+    (s.words[u >> 6] & (1u64 << (u & 63))) != 0
+}
+
+// Go RE2 \s = [ \t\n\f\r] (deliberately excludes \v!).
+priv fn byte_set_add_go_space(mut s: ByteSet) {
+    byte_set_add(mut s, ' ')
+    byte_set_add(mut s, '\t')
+    byte_set_add(mut s, '\n')
+    byte_set_add(mut s, 0x0Cu8)
+    byte_set_add(mut s, '\r')
+}
+
+priv fn byte_set_add_digit(mut s: ByteSet) {
+    byte_set_add_range(mut s, '0', '9')
+}
+
+priv fn byte_set_add_word(mut s: ByteSet) {
+    byte_set_add_range(mut s, '0', '9')
+    byte_set_add_range(mut s, 'A', 'Z')
+    byte_set_add_range(mut s, 'a', 'z')
+    byte_set_add(mut s, '_')
+}
+
+@inline(always)
+priv fn is_regex_word_byte(b: u8) -> bool {
+    (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
+}
+
+@derive(Copy, Eq)
+priv struct ReFlags {
+    case_insensitive: bool
+    multiline: bool
+    dot_all: bool
+}
+
+priv enum ReNode {
+    Empty
+    Lit(u8)
+    LitCi(u8)
+    AnyNoNl
+    Any
+    Class(u32)
+    AssertStart
+    AssertEnd
+    AssertLineStart
+    AssertLineEnd
+    AssertWordBoundary
+    AssertNonWordBoundary
+    Concat(Vec<u32>)
+    Alt(Vec<u32>)
+    Opt(u32)
+    Star(u32)
+    Plus(u32)
+    Repeat { child: u32, min: u32, max: Option<u32> }
+}
+
+priv struct ReParser {
+    src: Vec<u8>
+    pos: u64
+    nodes: Vec<ReNode>
+    classes: Vec<ByteSet>
+}
+
+priv fn re_push(mut p: ReParser, move node: ReNode) -> u32 {
+    let id = p.nodes.len().to_u32()
+    p.nodes.push(move node)
+    id
+}
+
+priv fn re_push_class(mut p: ReParser, bs: ByteSet) -> u32 {
+    let id = p.classes.len().to_u32()
+    p.classes.push(bs)
+    id
+}
+
+priv fn re_parse_alt(mut p: ReParser, mut flags: ReFlags) -> u32 fails { RegexError } {
+    let first = re_parse_concat(mut p, mut flags)?
+    if p.pos >= p.src.len() || p.src[p.pos] != '|' {
+        return first
+    }
+    let branches: Vec<u32> = [first]
+    while p.pos < p.src.len() && p.src[p.pos] == '|' {
+        p.pos += 1
+        let next_branch = re_parse_concat(mut p, mut flags)?
+        branches.push(next_branch)
+    }
+    re_push(mut p, .Alt(move branches))
+}
+
+priv fn re_parse_concat(mut p: ReParser, mut flags: ReFlags) -> u32 fails { RegexError } {
+    let items: Vec<u32> = []
+    while p.pos < p.src.len() {
+        let ch = p.src[p.pos]
+        if ch == '|' || ch == ')' {
+            break
+        }
+        let item = re_parse_quant(mut p, mut flags)?
+        if p.nodes[item.to_u64()] is .Empty {
+            // Skip inline flag-only no-op nodes.
+        } else {
+            items.push(item)
+        }
+    }
+    if items.len() == 0 {
+        return re_push(mut p, .Empty)
+    }
+    if items.len() == 1 {
+        return items[0]
+    }
+    re_push(mut p, .Concat(move items))
+}
+
+priv fn re_parse_quant(mut p: ReParser, mut flags: ReFlags) -> u32 fails { RegexError } {
+    let atom = re_parse_atom(mut p, mut flags)?
+    if p.pos >= p.src.len() {
+        return atom
+    }
+    let ch = p.src[p.pos]
+    if ch != '*' && ch != '+' && ch != '?' && ch != '{' {
+        return atom
+    }
+    if p.nodes[atom.to_u64()] is .Empty {
+        fail RegexError { message: "missing argument to repetition operator" }
+    }
+    let result = if ch == '*' {
+        p.pos += 1
+        re_push(mut p, .Star(atom))
+    } else if ch == '+' {
+        p.pos += 1
+        re_push(mut p, .Plus(atom))
+    } else if ch == '?' {
+        p.pos += 1
+        re_push(mut p, .Opt(atom))
+    } else {
+        re_parse_brace_quant(mut p, atom)?
+    }
+    // Optional non-greedy modifier '?'
+    if p.pos < p.src.len() && p.src[p.pos] == '?' {
+        p.pos += 1
+    }
+    // Reject stacked ungrouped quantifiers such as a** or a+?+
+    if p.pos < p.src.len() {
+        let next = p.src[p.pos]
+        if next == '*' || next == '+' || next == '?' {
+            fail RegexError { message: "invalid nested repetition operator" }
+        }
+    }
+    result
+}
+
+priv fn re_parse_brace_quant(mut p: ReParser, atom: u32) -> u32 fails { RegexError } {
+    let saved = p.pos
+    p.pos += 1 // consume '{'
+    let min_val: u32 = 0
+    let has_min = false
+    while p.pos < p.src.len() && p.src[p.pos] >= '0' && p.src[p.pos] <= '9' {
+        has_min = true
+        let digit = (p.src[p.pos] - '0').to_u32()
+        if min_val > 1000 {
+            fail RegexError { message: "repetition count too large" }
+        }
+        min_val = (min_val * 10) + digit
+        p.pos += 1
+    }
+    if !has_min {
+        // In RE2, bare `{` not starting `{digits...}` is a literal `{` only if we backtrack,
+        // wait: `atom` was already consumed before `{`, so treat as non-quantifier by restoring pos!
+        p.pos = saved
+        return atom
+    }
+    if p.pos < p.src.len() && p.src[p.pos] == '}' {
+        p.pos += 1
+        if min_val > 1000 {
+            fail RegexError { message: "repetition count too large" }
+        }
+        return re_push(mut p, .Repeat { child: atom, min: min_val, max: .Some(min_val) })
+    }
+    if p.pos < p.src.len() && p.src[p.pos] == ',' {
+        p.pos += 1
+        if p.pos < p.src.len() && p.src[p.pos] == '}' {
+            p.pos += 1
+            if min_val > 1000 {
+                fail RegexError { message: "repetition count too large" }
+            }
+            return re_push(mut p, .Repeat { child: atom, min: min_val, max: .None })
+        }
+        let max_val: u32 = 0
+        let has_max = false
+        while p.pos < p.src.len() && p.src[p.pos] >= '0' && p.src[p.pos] <= '9' {
+            has_max = true
+            let digit = (p.src[p.pos] - '0').to_u32()
+            if max_val > 1000 {
+                fail RegexError { message: "repetition count too large" }
+            }
+            max_val = (max_val * 10) + digit
+            p.pos += 1
+        }
+        if has_max && p.pos < p.src.len() && p.src[p.pos] == '}' {
+            p.pos += 1
+            if max_val < min_val || max_val > 1000 {
+                fail RegexError { message: "invalid repetition range" }
+            }
+            return re_push(mut p, .Repeat { child: atom, min: min_val, max: .Some(max_val) })
+        }
+    }
+    p.pos = saved
+    atom
+}
+
+priv fn re_parse_atom(mut p: ReParser, mut flags: ReFlags) -> u32 fails { RegexError } {
+    let ch = p.src[p.pos]
+    if ch == '*' || ch == '+' || ch == '?' {
+        fail RegexError { message: "missing argument to repetition operator" }
+    }
+    if ch == '.' {
+        p.pos += 1
+        return if flags.dot_all { re_push(mut p, .Any) } else { re_push(mut p, .AnyNoNl) }
+    }
+    if ch == '^' {
+        p.pos += 1
+        return if flags.multiline { re_push(mut p, .AssertLineStart) } else { re_push(mut p, .AssertStart) }
+    }
+    if ch == '$' {
+        p.pos += 1
+        return if flags.multiline { re_push(mut p, .AssertLineEnd) } else { re_push(mut p, .AssertEnd) }
+    }
+    if ch == '(' {
+        return re_parse_group(mut p, mut flags)?
+    }
+    if ch == '[' {
+        return re_parse_class(mut p, flags)?
+    }
+    if ch == '\\' {
+        return re_parse_escape(mut p, flags)?
+    }
+    p.pos += 1
+    re_push_lit(mut p, ch, flags)
+}
+
+priv fn re_push_lit(mut p: ReParser, ch: u8, flags: ReFlags) -> u32 {
+    if flags.case_insensitive && ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z')) {
+        re_push(mut p, .LitCi(ascii_lower_byte(ch)))
+    } else {
+        re_push(mut p, .Lit(ch))
+    }
+}
+
+priv fn re_parse_group(mut p: ReParser, mut flags: ReFlags) -> u32 fails { RegexError } {
+    p.pos += 1 // consume '('
+    if p.pos >= p.src.len() {
+        fail RegexError { message: "missing closing )" }
+    }
+    let inner_flags = flags
+    if p.src[p.pos] == '?' {
+        p.pos += 1
+        if p.pos >= p.src.len() {
+            fail RegexError { message: "invalid group syntax" }
+        }
+        if p.src[p.pos] == ':' {
+            p.pos += 1
+        } else {
+            // Parse flags (?im-s) or (?im:...)
+            let setting = true
+            let any_flag = false
+            while p.pos < p.src.len() {
+                let fch = p.src[p.pos]
+                if fch == ')' {
+                    p.pos += 1
+                    if !any_flag {
+                        fail RegexError { message: "empty flag group" }
+                    }
+                    // Inline flag directive mutates caller's flags for the rest of the group.
+                    flags = inner_flags
+                    return re_push(mut p, .Empty)
+                }
+                if fch == ':' {
+                    p.pos += 1
+                    break
+                }
+                if fch == '-' {
+                    if !setting {
+                        fail RegexError { message: "duplicate '-' in flags" }
+                    }
+                    setting = false
+                    p.pos += 1
+                    continue
+                }
+                if fch == 'i' {
+                    inner_flags.case_insensitive = setting
+                    any_flag = true
+                } else if fch == 'm' {
+                    inner_flags.multiline = setting
+                    any_flag = true
+                } else if fch == 's' {
+                    inner_flags.dot_all = setting
+                    any_flag = true
+                } else if fch == 'U' {
+                    // Ungreedy flag does not change boolean match semantics.
+                    any_flag = true
+                } else {
+                    fail RegexError { message: "unsupported regex flag" }
+                }
+                p.pos += 1
+            }
+        }
+    }
+    let inner = re_parse_alt(mut p, mut inner_flags)?
+    if p.pos >= p.src.len() || p.src[p.pos] != ')' {
+        fail RegexError { message: "missing closing )" }
+    }
+    p.pos += 1
+    inner
+}
+
+priv fn re_parse_escape(mut p: ReParser, flags: ReFlags) -> u32 fails { RegexError } {
+    p.pos += 1 // consume '\\'
+    if p.pos >= p.src.len() {
+        fail RegexError { message: "trailing backslash" }
+    }
+    let ch = p.src[p.pos]
+    p.pos += 1
+    if ch == 'A' {
+        return re_push(mut p, .AssertStart)
+    }
+    if ch == 'z' || ch == 'Z' {
+        return re_push(mut p, .AssertEnd)
+    }
+    if ch == 'b' {
+        return re_push(mut p, .AssertWordBoundary)
+    }
+    if ch == 'B' {
+        return re_push(mut p, .AssertNonWordBoundary)
+    }
+    if ch == 's' || ch == 'S' || ch == 'd' || ch == 'D' || ch == 'w' || ch == 'W' {
+        let bs = byte_set_empty()
+        if ch == 's' || ch == 'S' {
+            byte_set_add_go_space(mut bs)
+        } else if ch == 'd' || ch == 'D' {
+            byte_set_add_digit(mut bs)
+        } else {
+            byte_set_add_word(mut bs)
+        }
+        if ch == 'S' || ch == 'D' || ch == 'W' {
+            byte_set_invert(mut bs)
+        }
+        let cid = re_push_class(mut p, bs)
+        return re_push(mut p, .Class(cid))
+    }
+    let lit = decode_escape_char(ch)
+    re_push_lit(mut p, lit, flags)
+}
+
+priv fn decode_escape_char(ch: u8) -> u8 {
+    if ch == 't' { '\t' }
+    else if ch == 'n' { '\n' }
+    else if ch == 'r' { '\r' }
+    else if ch == 'f' { 0x0Cu8 }
+    else if ch == 'v' { 0x0Bu8 }
+    else { ch }
+}
+
+priv fn re_parse_class(mut p: ReParser, flags: ReFlags) -> u32 fails { RegexError } {
+    p.pos += 1 // consume '['
+    if p.pos >= p.src.len() {
+        fail RegexError { message: "missing closing ]" }
+    }
+    let negated = false
+    if p.src[p.pos] == '^' {
+        negated = true
+        p.pos += 1
+    }
+    let bs = byte_set_empty()
+    let first = true
+    while p.pos < p.src.len() {
+        let ch = p.src[p.pos]
+        if ch == ']' && !first {
+            p.pos += 1
+            if flags.case_insensitive {
+                byte_set_fold_ascii(mut bs)
+            }
+            if negated {
+                byte_set_invert(mut bs)
+            }
+            let cid = re_push_class(mut p, bs)
+            return re_push(mut p, .Class(cid))
+        }
+        first = false
+
+        // Shorthand class inside [...]
+        if ch == '\\' && p.pos + 1 < p.src.len() {
+            let esc = p.src[p.pos + 1]
+            if esc == 's' || esc == 'S' || esc == 'd' || esc == 'D' || esc == 'w' || esc == 'W' {
+                p.pos += 2
+                let sub = byte_set_empty()
+                if esc == 's' || esc == 'S' {
+                    byte_set_add_go_space(mut sub)
+                } else if esc == 'd' || esc == 'D' {
+                    byte_set_add_digit(mut sub)
+                } else {
+                    byte_set_add_word(mut sub)
+                }
+                if esc == 'S' || esc == 'D' || esc == 'W' {
+                    byte_set_invert(mut sub)
+                }
+                for wi in 0u64..4 {
+                    bs.words[wi] = bs.words[wi] | sub.words[wi]
+                }
+                continue
+            }
+        }
+
+        let lo = re_read_class_byte(mut p)?
+        if p.pos + 1 < p.src.len() && p.src[p.pos] == '-' && p.src[p.pos + 1] != ']' {
+            p.pos += 1 // consume '-'
+            let hi = re_read_class_byte(mut p)?
+            if hi < lo {
+                fail RegexError { message: "invalid character class range" }
+            }
+            byte_set_add_range(mut bs, lo, hi)
+        } else {
+            byte_set_add(mut bs, lo)
+        }
+    }
+    fail RegexError { message: "missing closing ]" }
+}
+
+priv fn re_read_class_byte(mut p: ReParser) -> u8 fails { RegexError } {
+    if p.pos >= p.src.len() {
+        fail RegexError { message: "unexpected end of character class" }
+    }
+    let ch = p.src[p.pos]
+    p.pos += 1
+    if ch == '\\' {
+        if p.pos >= p.src.len() {
+            fail RegexError { message: "trailing backslash in character class" }
+        }
+        let esc = p.src[p.pos]
+        p.pos += 1
+        return decode_escape_char(esc)
+    }
+    ch
+}
+
+@derive(Copy, Eq)
+priv enum NfaInst {
+    Lit(u8)
+    LitCi(u8)
+    AnyNoNl
+    Any
+    Class(u32)
+    Split(u32, u32)
+    Jump(u32)
+    AssertStart
+    AssertEnd
+    AssertLineStart
+    AssertLineEnd
+    AssertWordBoundary
+    AssertNonWordBoundary
+    Match
+}
+
+/// Compiled linear-time Thompson NFA regular expression.
+pub struct CompiledRegex {
+    priv insts: Vec<NfaInst>
+    priv classes: Vec<ByteSet>
+    priv anchored_start: bool
+}
+
+priv fn emit_node(nodes: [ReNode], node_id: u32, mut insts: Vec<NfaInst>) {
+    match nodes[node_id.to_u64()] {
+        .Empty => {},
+        .Lit(b) => insts.push(.Lit(b)),
+        .LitCi(b) => insts.push(.LitCi(b)),
+        .AnyNoNl => insts.push(.AnyNoNl),
+        .Any => insts.push(.Any),
+        .Class(cid) => insts.push(.Class(cid)),
+        .AssertStart => insts.push(.AssertStart),
+        .AssertEnd => insts.push(.AssertEnd),
+        .AssertLineStart => insts.push(.AssertLineStart),
+        .AssertLineEnd => insts.push(.AssertLineEnd),
+        .AssertWordBoundary => insts.push(.AssertWordBoundary),
+        .AssertNonWordBoundary => insts.push(.AssertNonWordBoundary),
+        .Concat(items) => {
+            for child in items {
+                emit_node(nodes, child, mut insts)
+            }
+        },
+        .Alt(branches) => {
+            if branches.len() == 0 {
+                return
+            }
+            if branches.len() == 1 {
+                emit_node(nodes, branches[0], mut insts)
+                return
+            }
+            let jumps: Vec<u32> = []
+            let n = branches.len()
+            for i in 0..(n - 1) {
+                let split_pc = insts.len().to_u32()
+                insts.push(.Split(0, 0))
+                let left_pc = insts.len().to_u32()
+                emit_node(nodes, branches[i], mut insts)
+                let jmp_pc = insts.len().to_u32()
+                insts.push(.Jump(0))
+                jumps.push(jmp_pc)
+                let right_pc = insts.len().to_u32()
+                insts[split_pc.to_u64()] = .Split(left_pc, right_pc)
+            }
+            emit_node(nodes, branches[n - 1], mut insts)
+            let end_pc = insts.len().to_u32()
+            for jpc in jumps {
+                insts[jpc.to_u64()] = .Jump(end_pc)
+            }
+        },
+        .Opt(child) => {
+            let split_pc = insts.len().to_u32()
+            insts.push(.Split(0, 0))
+            let body_pc = insts.len().to_u32()
+            emit_node(nodes, child, mut insts)
+            let end_pc = insts.len().to_u32()
+            insts[split_pc.to_u64()] = .Split(body_pc, end_pc)
+        },
+        .Star(child) => {
+            let split_pc = insts.len().to_u32()
+            insts.push(.Split(0, 0))
+            let body_pc = insts.len().to_u32()
+            emit_node(nodes, child, mut insts)
+            insts.push(.Jump(split_pc))
+            let end_pc = insts.len().to_u32()
+            insts[split_pc.to_u64()] = .Split(body_pc, end_pc)
+        },
+        .Plus(child) => {
+            let body_pc = insts.len().to_u32()
+            emit_node(nodes, child, mut insts)
+            let split_pc = insts.len().to_u32()
+            insts.push(.Split(body_pc, split_pc + 1))
+        },
+        .Repeat { child, min, max } => {
+            for _ in 0..min.to_u64() {
+                emit_node(nodes, child, mut insts)
+            }
+            match max {
+                .None => {
+                    let split_pc = insts.len().to_u32()
+                    insts.push(.Split(0, 0))
+                    let body_pc = insts.len().to_u32()
+                    emit_node(nodes, child, mut insts)
+                    insts.push(.Jump(split_pc))
+                    let end_pc = insts.len().to_u32()
+                    insts[split_pc.to_u64()] = .Split(body_pc, end_pc)
+                },
+                .Some(hi) => {
+                    let extra = (hi - min).to_u64()
+                    for _ in 0..extra {
+                        let split_pc = insts.len().to_u32()
+                        insts.push(.Split(0, 0))
+                        let body_pc = insts.len().to_u32()
+                        emit_node(nodes, child, mut insts)
+                        let end_pc = insts.len().to_u32()
+                        insts[split_pc.to_u64()] = .Split(body_pc, end_pc)
+                    }
+                },
+            }
+        },
+    }
+}
+
+/// Compiles an RE2-subset regular expression into a linear-time Thompson NFA.
+pub fn compile_regex(pattern: str) -> CompiledRegex fails { RegexError } {
+    let raw: [u8] = pattern
+    let src = Vec.with_capacity<u8>(raw.len())
+    for b in raw {
+        src.push(b)
+    }
+    let parser = ReParser {
+        src,
+        pos: 0,
+        nodes: [],
+        classes: [],
+    }
+    let flags = ReFlags {
+        case_insensitive: false,
+        multiline: false,
+        dot_all: false,
+    }
+    let root = re_parse_alt(mut parser, mut flags)?
+    if parser.pos < parser.src.len() {
+        fail RegexError { message: "unexpected closing )" }
+    }
+    let insts: Vec<NfaInst> = []
+    emit_node(parser.nodes.view_of(), root, mut insts)
+    insts.push(.Match)
+    let anchored_start = insts.len() > 0 && (insts[0] is .AssertStart)
+    CompiledRegex {
+        insts,
+        classes: parser.classes,
+        anchored_start,
+    }
+}
+
+priv fn add_closure(
+    re: CompiledRegex,
+    text: [u8],
+    pos: u64,
+    start_pc: u32,
+    mut list: Vec<u32>,
+    mut stack: Vec<u32>,
+    mut visited: Vec<u32>,
+    gen: u32,
+) -> bool {
+    stack.clear()
+    stack.push(start_pc)
+    while stack.len() > 0 {
+        let last = stack.len() - 1
+        let pc = stack[last]
+        stack.truncate(last)
+        let idx = pc.to_u64()
+        if visited[idx] == gen {
+            continue
+        }
+        visited[idx] = gen
+        match re.insts[idx] {
+            .Match => return true,
+            .Jump(target) => stack.push(target),
+            .Split(a, b) => {
+                stack.push(b)
+                stack.push(a)
+            },
+            .AssertStart => {
+                if pos == 0 {
+                    stack.push(pc + 1)
+                }
+            },
+            .AssertEnd => {
+                if pos == text.len() {
+                    stack.push(pc + 1)
+                }
+            },
+            .AssertLineStart => {
+                if pos == 0 || text[pos - 1] == '\n' {
+                    stack.push(pc + 1)
+                }
+            },
+            .AssertLineEnd => {
+                if pos == text.len() || text[pos] == '\n' {
+                    stack.push(pc + 1)
+                }
+            },
+            .AssertWordBoundary => {
+                let before = pos > 0 && is_regex_word_byte(text[pos - 1])
+                let after = pos < text.len() && is_regex_word_byte(text[pos])
+                if before != after {
+                    stack.push(pc + 1)
+                }
+            },
+            .AssertNonWordBoundary => {
+                let before = pos > 0 && is_regex_word_byte(text[pos - 1])
+                let after = pos < text.len() && is_regex_word_byte(text[pos])
+                if before == after {
+                    stack.push(pc + 1)
+                }
+            },
+            .Lit(_) | .LitCi(_) | .AnyNoNl | .Any | .Class(_) => {
+                list.push(pc)
+            },
+        }
+    }
+    false
+}
+
+/// Reports whether `re` matches anywhere in `text` (unanchored unless `re` starts with `\A` / non-multiline `^`).
+pub fn regex_is_match(re: CompiledRegex, text: [u8]) -> bool {
+    regex_exec(re, text, 0, !re.anchored_start)
+}
+
+priv fn regex_exec(re: CompiledRegex, text: [u8], start_pos: u64, unanchored: bool) -> bool {
+    let n_inst = re.insts.len()
+    let visited = Vec.filled<u32>(n_inst, 0u32)
+    let cur = Vec.with_capacity<u32>(16)
+    let next = Vec.with_capacity<u32>(16)
+    let stack = Vec.with_capacity<u32>(16)
+    let gen: u32 = 1
+
+    if add_closure(re, text, start_pos, 0u32, mut cur, mut stack, mut visited, gen) {
+        return true
+    }
+
+    let pos = start_pos
+    let tlen = text.len()
+    while pos < tlen {
+        if cur.len() == 0 && !unanchored {
+            return false
+        }
+        let b = text[pos]
+        let next_pos = pos + 1
+        gen += 1
+        if gen == 0 {
+            for k in 0..n_inst {
+                visited[k] = 0
+            }
+            gen = 1
+        }
+        next.clear()
+        for pc in cur {
+            let matched = match re.insts[pc.to_u64()] {
+                .Lit(want) => b == want,
+                .LitCi(want_lo) => ascii_lower_byte(b) == want_lo,
+                .AnyNoNl => b != '\n',
+                .Any => true,
+                .Class(cid) => byte_set_has(re.classes[cid.to_u64()], b),
+                _ => false,
+            }
+            if matched {
+                if add_closure(re, text, next_pos, pc + 1, mut next, mut stack, mut visited, gen) {
+                    return true
+                }
+            }
+        }
+        if unanchored {
+            if add_closure(re, text, next_pos, 0u32, mut next, mut stack, mut visited, gen) {
+                return true
+            }
+        }
+        std.mem.swap(mut cur, mut next)
+        pos = next_pos
+    }
+    false
+}

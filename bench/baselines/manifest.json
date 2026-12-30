@@ -1,0 +1,988 @@
+{
+  "oracle_version": "scc version 4.2.0 (beta)",
+  "case_count": 68,
+  "env": {
+    "LANG": "en_US.UTF-8",
+    "LC_ALL": "en_US.UTF-8"
+  },
+  "cases": [
+    {
+      "case_id": "edge_byfile_json",
+      "args": [
+        "--by-file",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: full per-file JSON parity (default flags, incl. hidden files)",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_byfile_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_json2",
+      "args": [
+        "--format",
+        "json2",
+        "bench/corpus_edge"
+      ],
+      "kind": "json2",
+      "description": "Edge corpus: json2 summary + COCOMO estimates",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_json2.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_json2_locomo",
+      "args": [
+        "--format",
+        "json2",
+        "--locomo",
+        "bench/corpus_edge"
+      ],
+      "kind": "json2",
+      "description": "Edge corpus: json2 summary + COCOMO + LOCOMO estimates",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_json2_locomo.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_tabular",
+      "args": [
+        "--format",
+        "tabular",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: piped tabular output (COCOMO + size)",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_tabular.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_tabular_ci",
+      "args": [
+        "--format",
+        "tabular",
+        "--ci",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: ASCII CI tabular output",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_tabular_ci.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_wide",
+      "args": [
+        "--format",
+        "wide",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: wide tabular output",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_wide.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_csv",
+      "args": [
+        "--format",
+        "csv",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: CSV language summary",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_csv.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_csv_byfile_name",
+      "args": [
+        "--format",
+        "csv",
+        "--by-file",
+        "--sort",
+        "name",
+        "bench/corpus_edge"
+      ],
+      "kind": "csv_byfile",
+      "description": "Edge corpus: CSV per-file sorted by name",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_csv_byfile_name.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_no_duplicates_json",
+      "args": [
+        "--no-duplicates",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: --no-duplicates (-d) language summary",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_no_duplicates_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_no_duplicates_byfile_json",
+      "args": [
+        "--no-duplicates",
+        "--by-file",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: --no-duplicates (-d) per-file (dedup survivor canonicalized)",
+      "dedup_nondeterministic": true,
+      "baseline_file": "edge_no_duplicates_byfile_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_no_complexity_tabular",
+      "args": [
+        "--no-complexity",
+        "--format",
+        "tabular",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: --no-complexity tabular layout",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_no_complexity_tabular.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_no_complexity_json",
+      "args": [
+        "--no-complexity",
+        "--by-file",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: --no-complexity per-file JSON",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_no_complexity_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_no_cocomo_tabular",
+      "args": [
+        "--no-cocomo",
+        "--format",
+        "tabular",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: --no-cocomo tabular output",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_no_cocomo_tabular.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_uloc_dryness_tabular",
+      "args": [
+        "--uloc",
+        "--dryness",
+        "--format",
+        "tabular",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: --uloc + --dryness tabular output",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_uloc_dryness_tabular.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_uloc_json",
+      "args": [
+        "--uloc",
+        "--by-file",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: --uloc per-file and per-language ULOC counts",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_uloc_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_no_gitignore_json",
+      "args": [
+        "--no-gitignore",
+        "--by-file",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: --no-gitignore disables nested .gitignore rules",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_no_gitignore_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_no_ignore_all_json",
+      "args": [
+        "--no-gitignore",
+        "--no-ignore",
+        "--no-scc-ignore",
+        "--count-ignore",
+        "--by-file",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: disable all ignore files and count ignore files themselves",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_no_ignore_all_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_exclude_dir_json",
+      "args": [
+        "--exclude-dir",
+        "excluded_me",
+        "--by-file",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: --exclude-dir excluded_me",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_exclude_dir_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_include_ext_json",
+      "args": [
+        "--include-ext",
+        "py,rs",
+        "--by-file",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: --include-ext py,rs",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_include_ext_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_exclude_ext_json",
+      "args": [
+        "--exclude-ext",
+        "py,go",
+        "--by-file",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: --exclude-ext py,go",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_exclude_ext_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_binary_flag_json",
+      "args": [
+        "--binary",
+        "--by-file",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: --binary disables NUL-byte binary filtering",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_binary_flag_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_min_gen_json",
+      "args": [
+        "--min-gen",
+        "--by-file",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: --min-gen minified and generated detection",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_min_gen_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_sort_name_tabular",
+      "args": [
+        "--sort",
+        "name",
+        "--format",
+        "tabular",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: --sort name tabular",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_sort_name_tabular.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_sort_lines_tabular",
+      "args": [
+        "--sort",
+        "lines",
+        "--format",
+        "tabular",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: --sort lines tabular",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_sort_lines_tabular.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_sort_code_tabular",
+      "args": [
+        "--sort",
+        "code",
+        "--format",
+        "tabular",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: --sort code tabular",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_sort_code_tabular.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_count_unsupported_json",
+      "args": [
+        "--count-unsupported",
+        "--by-file",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: --count-unsupported includes unrecognized extensions as Unknown",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_count_unsupported_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_languages_file_json",
+      "args": [
+        "--languages-file",
+        "bench/custom_languages.json",
+        "--by-file",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: --languages-file custom extension override + comment syntax",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_languages_file_json.json",
+      "stderr_len": 73
+    },
+    {
+      "case_id": "edge_cognitive_json",
+      "args": [
+        "--cognitive",
+        "--by-file",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: --cognitive nesting-weighted complexity per-file JSON",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_cognitive_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_cognitive_wide",
+      "args": [
+        "--cognitive",
+        "--format",
+        "wide",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: --cognitive wide tabular layout",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_cognitive_wide.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_ignore_header_comments_json",
+      "args": [
+        "--ignore-header-comments",
+        "--by-file",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: --ignore-header-comments omits leading comment-only lines",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_ignore_header_comments_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_no_large_limits_json",
+      "args": [
+        "--no-large",
+        "--large-line-count",
+        "15",
+        "--large-byte-count",
+        "450",
+        "--by-file",
+        "--format",
+        "json",
+        "bench/corpus_edge"
+      ],
+      "kind": "json",
+      "description": "Edge corpus: --no-large with --large-line-count and --large-byte-count",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_no_large_limits_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_cocomo_semidetached_tabular",
+      "args": [
+        "--cocomo-project-type",
+        "semi-detached",
+        "--format",
+        "tabular",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: --cocomo-project-type semi-detached",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_cocomo_semidetached_tabular.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_cocomo_embedded_tabular",
+      "args": [
+        "--cocomo-project-type",
+        "embedded",
+        "--format",
+        "tabular",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: --cocomo-project-type embedded",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_cocomo_embedded_tabular.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_size_unit_binary_tabular",
+      "args": [
+        "--size-unit",
+        "binary",
+        "--format",
+        "tabular",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: --size-unit binary (IEC 1024^2 megabytes)",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_size_unit_binary_tabular.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_size_unit_iec_tabular",
+      "args": [
+        "--size-unit",
+        "iec",
+        "--format",
+        "tabular",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: --size-unit iec (bug-for-bug fallback to SI in scc)",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_size_unit_iec_tabular.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_cloc_yaml",
+      "args": [
+        "--format",
+        "cloc-yaml",
+        "bench/corpus_edge"
+      ],
+      "kind": "cloc_yaml",
+      "description": "Edge corpus: --format cloc-yaml (timing lines normalized)",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_cloc_yaml.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_html",
+      "args": [
+        "--format",
+        "html",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: --format html full document",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_html.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_html_table",
+      "args": [
+        "--format",
+        "html-table",
+        "bench/corpus_edge"
+      ],
+      "kind": "text",
+      "description": "Edge corpus: --format html-table fragment",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_html_table.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_sql",
+      "args": [
+        "--format",
+        "sql",
+        "bench/corpus_edge"
+      ],
+      "kind": "sql",
+      "description": "Edge corpus: --format sql (rows sorted, timestamp/elapsed normalized)",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_sql.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "edge_csv_stream",
+      "args": [
+        "--format",
+        "csv-stream",
+        "bench/corpus_edge"
+      ],
+      "kind": "csv_stream",
+      "description": "Edge corpus: --format csv-stream (header exact, data rows sorted)",
+      "dedup_nondeterministic": false,
+      "baseline_file": "edge_csv_stream.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "cli_languages_list",
+      "args": [
+        "--languages"
+      ],
+      "kind": "text",
+      "description": "CLI: --languages exact 382-language listing",
+      "dedup_nondeterministic": false,
+      "baseline_file": "cli_languages_list.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "cli_single_file_json",
+      "args": [
+        "--by-file",
+        "--format",
+        "json",
+        "ref/scc/examples/oneline.py"
+      ],
+      "kind": "json",
+      "description": "CLI: single file path argument",
+      "dedup_nondeterministic": false,
+      "baseline_file": "cli_single_file_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "cli_multi_paths_json",
+      "args": [
+        "--by-file",
+        "--format",
+        "json",
+        "ref/scc/examples/oneline.py",
+        "ref/scc/examples/twolines.py",
+        "ref/scc/examples/complexity"
+      ],
+      "kind": "json",
+      "description": "CLI: mixed multiple file + directory path arguments",
+      "dedup_nondeterministic": false,
+      "baseline_file": "cli_multi_paths_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "cli_version",
+      "args": [
+        "--version"
+      ],
+      "kind": "text",
+      "description": "CLI: --version exact output",
+      "dedup_nondeterministic": false,
+      "baseline_file": "cli_version.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "cli_invalid_flag",
+      "args": [
+        "--definitely-not-a-real-scc-flag"
+      ],
+      "kind": "error_exit",
+      "description": "CLI: unknown flag exits non-zero with diagnostic message",
+      "dedup_nondeterministic": false,
+      "baseline_file": "cli_invalid_flag.json",
+      "stderr_len": 12642
+    },
+    {
+      "case_id": "cli_nonexistent_path",
+      "args": [
+        "bench/does_not_exist_xyz"
+      ],
+      "kind": "error_exit",
+      "description": "CLI: nonexistent target path exits non-zero with diagnostic message",
+      "dedup_nondeterministic": false,
+      "baseline_file": "cli_nonexistent_path.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "examples_all_byfile_json",
+      "args": [
+        "--by-file",
+        "--format",
+        "json",
+        "ref/scc/examples"
+      ],
+      "kind": "json",
+      "description": "ref/scc/examples overall: full per-file JSON",
+      "dedup_nondeterministic": false,
+      "baseline_file": "examples_all_byfile_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "examples_all_tabular",
+      "args": [
+        "--format",
+        "tabular",
+        "ref/scc/examples"
+      ],
+      "kind": "text",
+      "description": "ref/scc/examples overall: tabular summary",
+      "dedup_nondeterministic": false,
+      "baseline_file": "examples_all_tabular.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "examples_language_byfile_json",
+      "args": [
+        "--by-file",
+        "--format",
+        "json",
+        "ref/scc/examples/language"
+      ],
+      "kind": "json",
+      "description": "ref/scc/examples/language: multi-language per-file JSON",
+      "dedup_nondeterministic": false,
+      "baseline_file": "examples_language_byfile_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "examples_linejudge_byfile_json",
+      "args": [
+        "--by-file",
+        "--format",
+        "json",
+        "ref/scc/examples/linejudge"
+      ],
+      "kind": "json",
+      "description": "ref/scc/examples/linejudge: JS/TS regex-literal and Rust char-literal parity",
+      "dedup_nondeterministic": false,
+      "baseline_file": "examples_linejudge_byfile_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "examples_complexity_byfile_json",
+      "args": [
+        "--by-file",
+        "--format",
+        "json",
+        "ref/scc/examples/complexity"
+      ],
+      "kind": "json",
+      "description": "ref/scc/examples/complexity: complexity counting fixtures",
+      "dedup_nondeterministic": false,
+      "baseline_file": "examples_complexity_byfile_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "examples_countas_byfile_json",
+      "args": [
+        "--count-as",
+        "jsp:html,new:java",
+        "--by-file",
+        "--format",
+        "json",
+        "ref/scc/examples/countas"
+      ],
+      "kind": "json",
+      "description": "ref/scc/examples/countas: --count-as extension mapping",
+      "dedup_nondeterministic": false,
+      "baseline_file": "examples_countas_byfile_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "examples_countaspattern_byfile_json",
+      "args": [
+        "--count-as-pattern",
+        "*_spec.rb:Ruby Spec:Ruby",
+        "--by-file",
+        "--format",
+        "json",
+        "ref/scc/examples/countaspattern"
+      ],
+      "kind": "json",
+      "description": "ref/scc/examples/countaspattern: --count-as-pattern glob category",
+      "dedup_nondeterministic": false,
+      "baseline_file": "examples_countaspattern_byfile_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "examples_remap_unknown_byfile_json",
+      "args": [
+        "--remap-unknown",
+        "-*- C++ -*-:C Header",
+        "--by-file",
+        "--format",
+        "json",
+        "ref/scc/examples/remap"
+      ],
+      "kind": "json",
+      "description": "ref/scc/examples/remap: --remap-unknown remaps only unknown files",
+      "dedup_nondeterministic": false,
+      "baseline_file": "examples_remap_unknown_byfile_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "examples_remap_all_byfile_json",
+      "args": [
+        "--remap-all",
+        "-*- C++ -*-:C Header",
+        "--by-file",
+        "--format",
+        "json",
+        "ref/scc/examples/remap"
+      ],
+      "kind": "json",
+      "description": "ref/scc/examples/remap: --remap-all remaps known and unknown files",
+      "dedup_nondeterministic": false,
+      "baseline_file": "examples_remap_all_byfile_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "examples_duplicates_dedup_json",
+      "args": [
+        "--no-duplicates",
+        "--format",
+        "json",
+        "ref/scc/examples/duplicates"
+      ],
+      "kind": "json",
+      "description": "ref/scc/examples/duplicates: --no-duplicates summary",
+      "dedup_nondeterministic": false,
+      "baseline_file": "examples_duplicates_dedup_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "examples_duplicates_dedup_byfile_json",
+      "args": [
+        "--no-duplicates",
+        "--by-file",
+        "--format",
+        "json",
+        "ref/scc/examples/duplicates"
+      ],
+      "kind": "json",
+      "description": "ref/scc/examples/duplicates: --no-duplicates per-file (dedup canonicalized)",
+      "dedup_nondeterministic": true,
+      "baseline_file": "examples_duplicates_dedup_byfile_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "examples_duplicates_dryness_tabular",
+      "args": [
+        "--dryness",
+        "--format",
+        "tabular",
+        "ref/scc/examples/duplicates"
+      ],
+      "kind": "text",
+      "description": "ref/scc/examples/duplicates: --dryness tabular output",
+      "dedup_nondeterministic": false,
+      "baseline_file": "examples_duplicates_dryness_tabular.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "examples_min_gen_json",
+      "args": [
+        "--min-gen",
+        "--by-file",
+        "--format",
+        "json",
+        "ref/scc/examples/minified",
+        "ref/scc/examples/generated"
+      ],
+      "kind": "json",
+      "description": "ref/scc/examples/{minified,generated}: --min-gen per-file JSON",
+      "dedup_nondeterministic": false,
+      "baseline_file": "examples_min_gen_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "examples_shared_ext_byfile_json",
+      "args": [
+        "--by-file",
+        "--format",
+        "json",
+        "ref/scc/examples/shared_extension"
+      ],
+      "kind": "json",
+      "description": "ref/scc/examples/shared_extension: heuristic disambiguation per-file JSON",
+      "dedup_nondeterministic": false,
+      "baseline_file": "examples_shared_ext_byfile_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "examples_encoding_byfile_json",
+      "args": [
+        "--by-file",
+        "--format",
+        "json",
+        "ref/scc/examples/encoding"
+      ],
+      "kind": "json",
+      "description": "ref/scc/examples/encoding: UTF-8/UTF-16 BOM encoding per-file JSON",
+      "dedup_nondeterministic": false,
+      "baseline_file": "examples_encoding_byfile_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "examples_issues_unicode_tabular_byfile",
+      "args": [
+        "--by-file",
+        "--sort",
+        "name",
+        "--format",
+        "tabular",
+        "ref/scc/examples/issue214"
+      ],
+      "kind": "text",
+      "description": "ref/scc/examples/issue214: Unicode East-Asian width trim/pad in tabular --by-file",
+      "dedup_nondeterministic": false,
+      "baseline_file": "examples_issues_unicode_tabular_byfile.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "refscc_byfile_json",
+      "args": [
+        "--by-file",
+        "--format",
+        "json",
+        "ref/scc"
+      ],
+      "kind": "json",
+      "description": "ref/scc repo: full per-file JSON (~200+ files, respects .gitignore/.ignore/.sccignore)",
+      "dedup_nondeterministic": false,
+      "baseline_file": "refscc_byfile_json.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "refscc_json2",
+      "args": [
+        "--format",
+        "json2",
+        "ref/scc"
+      ],
+      "kind": "json2",
+      "description": "ref/scc repo: json2 summary + COCOMO",
+      "dedup_nondeterministic": false,
+      "baseline_file": "refscc_json2.json",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "refscc_tabular",
+      "args": [
+        "--format",
+        "tabular",
+        "ref/scc"
+      ],
+      "kind": "text",
+      "description": "ref/scc repo: tabular summary",
+      "dedup_nondeterministic": false,
+      "baseline_file": "refscc_tabular.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "refscc_wide",
+      "args": [
+        "--format",
+        "wide",
+        "ref/scc"
+      ],
+      "kind": "text",
+      "description": "ref/scc repo: wide tabular summary",
+      "dedup_nondeterministic": false,
+      "baseline_file": "refscc_wide.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "refscc_csv",
+      "args": [
+        "--format",
+        "csv",
+        "ref/scc"
+      ],
+      "kind": "text",
+      "description": "ref/scc repo: CSV language summary",
+      "dedup_nondeterministic": false,
+      "baseline_file": "refscc_csv.txt",
+      "stderr_len": 0
+    },
+    {
+      "case_id": "refscc_sort_code_tabular",
+      "args": [
+        "--sort",
+        "code",
+        "--format",
+        "tabular",
+        "ref/scc"
+      ],
+      "kind": "text",
+      "description": "ref/scc repo: --sort code tabular summary",
+      "dedup_nondeterministic": false,
+      "baseline_file": "refscc_sort_code_tabular.txt",
+      "stderr_len": 0
+    }
+  ]
+}

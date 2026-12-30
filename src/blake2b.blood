@@ -1,0 +1,252 @@
+/// Pure-Blood RFC 7693 BLAKE2b-256 hashing and duplicate-file hash table for `scc_blood`.
+/// Zero heap allocations, zero external dependencies, matches `golang.org/x/crypto/blake2b.Sum256`.
+namespace scc_blood
+
+const BLAKE2B_IV: [u64; 8] = [
+    0x6a09_e667_f3bc_c908u64,
+    0xbb67_ae85_84ca_a73bu64,
+    0x3c6e_f372_fe94_f82bu64,
+    0xa54f_f53a_5f1d_36f1u64,
+    0x510e_527f_ade6_82d1u64,
+    0x9b05_688c_2b3e_6c1fu64,
+    0x1f83_d9ab_fb41_bd6bu64,
+    0x5be0_cd19_137e_2179u64,
+]
+
+const BLAKE2B_SIGMA: [u8; 192] = [
+     0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15,
+    14, 10,  4,  8,  9, 15, 13,  6,  1, 12,  0,  2, 11,  7,  5,  3,
+    11,  8, 12,  0,  5,  2, 15, 13, 10, 14,  3,  6,  7,  1,  9,  4,
+     7,  9,  3,  1, 13, 12, 11, 14,  2,  6,  5, 10,  4,  0, 15,  8,
+     9,  0,  5,  7,  2,  4, 10, 15, 14,  1, 11, 12,  6,  8,  3, 13,
+     2, 12,  6, 10,  0, 11,  8,  3,  4, 13,  7,  5, 15, 14,  1,  9,
+    12,  5,  1, 15, 14, 13,  4, 10,  0,  7,  6,  3,  9,  2,  8, 11,
+    13, 11,  7, 14, 12,  1,  3,  9,  5,  0, 15,  4,  8,  6,  2, 10,
+     6, 15, 14,  9, 11,  3,  0,  8, 12,  2, 13,  7,  1,  4, 10,  5,
+    10,  2,  8,  4,  7,  6,  1,  5, 15, 11,  9, 14,  3, 12, 13,  0,
+     0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15,
+    14, 10,  4,  8,  9, 15, 13,  6,  1, 12,  0,  2, 11,  7,  5,  3,
+]
+
+priv struct Blake2b256State {
+    h: [u64; 8]
+    buf: [u8; 128]
+    buf_len: u64
+    t0: u64
+    t1: u64
+}
+
+priv fn blake2b_state_new() -> Blake2b256State {
+    let h = BLAKE2B_IV
+    // RFC 7693 param block word 0: digest_len=32 (0x20), key_len=0, fanout=1, depth=1.
+    h[0] = h[0] ^ 0x0101_0020u64
+    Blake2b256State {
+        h,
+        buf: [0u8; 128],
+        buf_len: 0,
+        t0: 0,
+        t1: 0,
+    }
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn load_u64_le(src: [u8], off: u64) -> u64 requires off + 8 <= src.len() {
+    std.bytes.load_u64_le(src, off)
+}
+
+@inline(always)
+priv fn store_u64_le(mut dst: [u8], off: u64, val: u64) requires off + 8 <= dst.len() {
+    dst[off] = val.to_u8()
+    dst[off + 1] = (val >> 8).to_u8()
+    dst[off + 2] = (val >> 16).to_u8()
+    dst[off + 3] = (val >> 24).to_u8()
+    dst[off + 4] = (val >> 32).to_u8()
+    dst[off + 5] = (val >> 40).to_u8()
+    dst[off + 6] = (val >> 48).to_u8()
+    dst[off + 7] = (val >> 56).to_u8()
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn blake2b_g(mut v: [u64; 16], a: u64, b: u64, c: u64, d: u64, x: u64, y: u64) {
+    v[a] = v[a] + v[b] + x
+    v[d] = (v[d] ^ v[a]).rotate_right(32u64)
+    v[c] = v[c] + v[d]
+    v[b] = (v[b] ^ v[c]).rotate_right(24u64)
+    v[a] = v[a] + v[b] + y
+    v[d] = (v[d] ^ v[a]).rotate_right(16u64)
+    v[c] = v[c] + v[d]
+    v[b] = (v[b] ^ v[c]).rotate_right(63u64)
+}
+
+@overflow(wrap)
+priv fn blake2b_compress(mut st: Blake2b256State, block: [u8], off: u64, is_last: bool) requires off + 128 <= block.len() {
+    let m: [u64; 16] = [0u64; 16]
+    for i in 0u64..16 {
+        m[i] = load_u64_le(block, off + (i * 8))
+    }
+
+    let v: [u64; 16] = [
+        st.h[0], st.h[1], st.h[2], st.h[3],
+        st.h[4], st.h[5], st.h[6], st.h[7],
+        BLAKE2B_IV[0], BLAKE2B_IV[1], BLAKE2B_IV[2], BLAKE2B_IV[3],
+        BLAKE2B_IV[4] ^ st.t0,
+        BLAKE2B_IV[5] ^ st.t1,
+        if is_last { BLAKE2B_IV[6] ^ 0xFFFF_FFFF_FFFF_FFFFu64 } else { BLAKE2B_IV[6] },
+        BLAKE2B_IV[7],
+    ]
+
+    for r in 0u64..12 {
+        let base = r * 16
+        blake2b_g(mut v, 0, 4, 8, 12, m[BLAKE2B_SIGMA[base].to_u64()], m[BLAKE2B_SIGMA[base + 1].to_u64()])
+        blake2b_g(mut v, 1, 5, 9, 13, m[BLAKE2B_SIGMA[base + 2].to_u64()], m[BLAKE2B_SIGMA[base + 3].to_u64()])
+        blake2b_g(mut v, 2, 6, 10, 14, m[BLAKE2B_SIGMA[base + 4].to_u64()], m[BLAKE2B_SIGMA[base + 5].to_u64()])
+        blake2b_g(mut v, 3, 7, 11, 15, m[BLAKE2B_SIGMA[base + 6].to_u64()], m[BLAKE2B_SIGMA[base + 7].to_u64()])
+        blake2b_g(mut v, 0, 5, 10, 15, m[BLAKE2B_SIGMA[base + 8].to_u64()], m[BLAKE2B_SIGMA[base + 9].to_u64()])
+        blake2b_g(mut v, 1, 6, 11, 12, m[BLAKE2B_SIGMA[base + 10].to_u64()], m[BLAKE2B_SIGMA[base + 11].to_u64()])
+        blake2b_g(mut v, 2, 7, 8, 13, m[BLAKE2B_SIGMA[base + 12].to_u64()], m[BLAKE2B_SIGMA[base + 13].to_u64()])
+        blake2b_g(mut v, 3, 4, 9, 14, m[BLAKE2B_SIGMA[base + 14].to_u64()], m[BLAKE2B_SIGMA[base + 15].to_u64()])
+    }
+
+    for i in 0u64..8 {
+        st.h[i] = st.h[i] ^ v[i] ^ v[i + 8]
+    }
+}
+
+@overflow(wrap)
+priv fn blake2b_add_len(mut st: Blake2b256State, inc: u64) {
+    let prev = st.t0
+    st.t0 = st.t0 + inc
+    if st.t0 < prev {
+        st.t1 = st.t1 + 1
+    }
+}
+
+@overflow(wrap)
+priv fn blake2b_update(mut st: Blake2b256State, data: [u8]) {
+    let n = data.len()
+    if n == 0 {
+        return
+    }
+    let pos: u64 = 0
+
+    // If buffer already holds data, fill it and compress only when more bytes remain.
+    if st.buf_len > 0 {
+        let take = std.num.min(128 - st.buf_len, n)
+        for j in 0..take {
+            st.buf[st.buf_len + j] = data[j]
+        }
+        st.buf_len += take
+        pos += take
+        if pos == n {
+            return
+        }
+        blake2b_add_len(mut st, 128)
+        let block = st.buf
+        blake2b_compress(mut st, block, 0, false)
+        st.buf_len = 0
+    }
+
+    // Stream full 128-byte blocks directly while keeping at least 1 trailing byte for finalization.
+    while n - pos > 128 {
+        blake2b_add_len(mut st, 128)
+        blake2b_compress(mut st, data, pos, false)
+        pos += 128
+    }
+
+    // Buffer the remaining 1..=128 bytes.
+    let rem = n - pos
+    for j in 0..rem {
+        st.buf[j] = data[pos + j]
+    }
+    st.buf_len = rem
+}
+
+priv fn blake2b_finish_into(mut st: Blake2b256State, mut out: [u8]) requires out.len() == 32 {
+    blake2b_add_len(mut st, st.buf_len)
+    for j in st.buf_len..128 {
+        st.buf[j] = 0
+    }
+    let block = st.buf
+    blake2b_compress(mut st, block, 0, true)
+    store_u64_le(mut out, 0, st.h[0])
+    store_u64_le(mut out, 8, st.h[1])
+    store_u64_le(mut out, 16, st.h[2])
+    store_u64_le(mut out, 24, st.h[3])
+}
+
+/// Computes RFC 7693 BLAKE2b-256(`data`) directly into `out` (`out.len() == 32`).
+pub fn blake2b_256_into(data: [u8], mut out: [u8]) requires out.len() == 32 {
+    let st = blake2b_state_new()
+    blake2b_update(mut st, data)
+    blake2b_finish_into(mut st, mut out)
+}
+
+/// Computes RFC 7693 BLAKE2b-256(`data`), matching `golang.org/x/crypto/blake2b.Sum256`.
+pub fn blake2b_256(data: [u8]) -> [u8; 32] {
+    let out: [u8; 32] = [0u8; 32]
+    blake2b_256_into(data, mut out)
+    out
+}
+
+/// Computes the exact `scc` duplicate-detection digest (`ref/scc/processor/workers.go:1824-1825`):
+/// `BLAKE2b-256(language || 0x00 || BLAKE2b-256(content))` with zero heap allocation.
+pub fn blake2b_256_file_key(language: str, content: [u8]) -> [u8; 32] {
+    let content_sum = blake2b_256(content)
+    let st = blake2b_state_new()
+    blake2b_update(mut st, language)
+    blake2b_update(mut st, b"\x00")
+    blake2b_update(mut st, content_sum)
+    let out: [u8; 32] = [0u8; 32]
+    blake2b_finish_into(mut st, mut out)
+    out
+}
+
+/// Per-size bucketed BLAKE2b-256 duplicate index matching `processor.CheckDuplicates`
+/// (`ref/scc/processor/structs.go:311-342`). Wrap in `std.sync.Mutex<DuplicateIndex>` for parallel runs.
+pub struct DuplicateIndex {
+    priv hashes: Map<i64, Vec<[u8; 32]>>
+}
+
+/// Creates an empty duplicate index.
+pub fn DuplicateIndex.new() -> DuplicateIndex {
+    DuplicateIndex { hashes: Map.new() }
+}
+
+/// Reports whether `(size_bytes, hash)` is already recorded.
+pub fn DuplicateIndex.check(d: DuplicateIndex, size_bytes: i64, hash: [u8; 32]) -> bool {
+    if d.hashes.get_view(size_bytes) is .Some(bucket) {
+        for existing in bucket {
+            if existing == hash {
+                return true
+            }
+        }
+    }
+    false
+}
+
+/// Records `(size_bytes, hash)` in the index.
+pub fn DuplicateIndex.add(mut d: DuplicateIndex, size_bytes: i64, hash: [u8; 32]) {
+    d.hashes.push_entry(size_bytes, hash)
+}
+
+/// Returns `true` if `(size_bytes, hash)` was already present; otherwise inserts it and returns `false`.
+pub fn DuplicateIndex.check_and_add(mut d: DuplicateIndex, size_bytes: i64, hash: [u8; 32]) -> bool {
+    if d.check(size_bytes, hash) {
+        true
+    } else {
+        d.add(size_bytes, hash)
+        false
+    }
+}
+
+/// Drops all recorded hashes (package-internal helper until multi-run reset needs it).
+priv fn duplicate_index_clear(mut d: DuplicateIndex) {
+    d.hashes.clear()
+}
+
+/// Returns the number of distinct byte-size buckets stored (package-internal helper).
+priv fn duplicate_index_bucket_count(d: DuplicateIndex) -> u64 {
+    d.hashes.len()
+}

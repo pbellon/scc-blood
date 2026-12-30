@@ -1,0 +1,2215 @@
+/// Core line/comment/code/complexity/cognitive/ULOC/generated/minified counting engine.
+/// Exact pure-Blood port of `ref/scc/processor/workers.go` (`CountStats`, `countLoopGeneric`,
+/// `codeState`, `stringState`, `docStringState`, `commentState`, `blankState`, `heredocState`,
+/// `rawStringEnd`, `headerComments`, `reportedLines`, `isGeneratedDir`) with zero `Fs`/`Stdio`.
+namespace scc_blood
+
+/// Optional diagnostic capture buffers (for byte-type classification and per-line complexity).
+/// Kept out of `FileJob` so normal runs allocate zero extra vectors per file.
+pub struct CountDiagnostics {
+    classify_content: bool = false
+    content_byte_type: Vec<u8> = []
+    track_complexity_lines: bool = false
+    complexity_line: Vec<i64> = []
+    cognitive_line: Vec<i64> = []
+}
+
+priv fn empty_diagnostics() -> CountDiagnostics {
+    CountDiagnostics {}
+}
+
+/// Zero-allocation handle to a multi-line comment closer stored in a `Trie.close_pool`.
+@derive(Copy, Eq)
+priv struct CommentCloser {
+    from_ml_trie: bool
+    close_node: u32
+}
+
+/// Reusable per-worker scratch buffers for `count_loop_generic` (zero per-file heap allocations).
+priv struct CountScratch {
+    end_comments: Vec<CommentCloser>
+    end_string: Vec<u8>
+    indent_stack: Vec<u64>
+}
+
+priv fn make_count_scratch() -> CountScratch {
+    CountScratch {
+        end_comments: Vec.with_capacity<CommentCloser>(4),
+        end_string: Vec.with_capacity<u8>(32),
+        indent_stack: [],
+    }
+}
+
+/// Internal runtime options derived once per `count_stats` invocation.
+@derive(Copy)
+priv struct LoopOpts {
+    cognitive: bool
+    no_complexity: bool
+    no_large: bool
+    large_line_count: i64
+    disable_check_binary: bool
+    ignore_header_comments: bool
+    uloc_or_max_mean: bool
+    custom_overridden: bool
+    ecma_regex_hook: bool
+    rust_char_hook: bool
+    bom_skip: u64
+    classify_content: bool
+    track_complexity_lines: bool
+}
+
+// ============================================================================
+// Pure Low-Level Helpers (`ref/scc/processor/workers.go:84-400`)
+// ============================================================================
+
+@inline(always)
+priv fn is_binary_at(index: u64, cur_byte: u8, disable_check_binary: bool) -> bool {
+    index < 10000 && !disable_check_binary && cur_byte == 0u8
+}
+
+@inline(always)
+priv fn should_process_byte(cur_byte: u8, process_mask: u8) -> bool {
+    (cur_byte & process_mask) == cur_byte
+}
+
+@inline(always)
+priv fn state_to_byte_type(state: u8) -> u8 {
+    if state == S_CODE {
+        BYTE_TYPE_CODE
+    } else if state == S_STRING {
+        BYTE_TYPE_STRING
+    } else if state == S_COMMENT
+        || state == S_COMMENT_CODE
+        || state == S_MULTICOMMENT
+        || state == S_MULTICOMMENT_CODE
+        || state == S_MULTICOMMENT_BLANK
+        || state == S_DOC_STRING
+    {
+        BYTE_TYPE_COMMENT
+    } else {
+        BYTE_TYPE_BLANK
+    }
+}
+
+@inline(always)
+priv fn reset_state(state: u8) -> u8 {
+    if state == S_MULTICOMMENT || state == S_MULTICOMMENT_CODE {
+        S_MULTICOMMENT
+    } else if state == S_STRING {
+        S_STRING
+    } else {
+        S_BLANK
+    }
+}
+
+priv fn ends_with_line_splice(content: [u8], index: u64) -> bool {
+    if index >= content.len() || content[index] != '\n' || index == 0 {
+        return false
+    }
+    let i = index - 1
+    if content[i] == '\r' {
+        if i == 0 {
+            return false
+        }
+        i -= 1
+    }
+    content[i] == '\\'
+}
+
+priv fn reset_line_state(state: u8, spliced: bool, ignore_escape: bool) -> u8 {
+    if state == S_COMMENT || state == S_COMMENT_CODE {
+        if spliced {
+            return S_COMMENT
+        }
+    } else if state == S_STRING {
+        if !spliced && !ignore_escape {
+            return S_BLANK
+        }
+    }
+    reset_state(state)
+}
+
+/// Exact port of `checkForMatchSingle` (`workers.go:84-100`).
+/// Deliberately checks strictly `< end_point` so a closer ending on the final EOF byte does not match.
+@overflow(wrap)
+@inline(always)
+priv fn check_for_match_single(cur_byte: u8, index: u64, end_point: u64, matches: [u8], content: [u8]) -> bool {
+    if matches.len() == 0 || cur_byte != matches[0] {
+        return false
+    }
+    if index + matches.len() > end_point {
+        return false
+    }
+    std.bytes.eq(content[index..(index + matches.len())], matches)
+}
+
+@overflow(wrap)
+priv fn comment_word_stands_alone(content: [u8], index: u64, offset_jump: u64) -> bool {
+    if index > 0 && !is_ws_byte(content[index - 1]) {
+        return false
+    }
+    let after = index + offset_jump
+    after >= content.len() || is_ws_byte(content[after])
+}
+
+@overflow(wrap)
+priv fn comment_opens_here(content: [u8], index: u64, offset_jump: u64) -> bool {
+    if offset_jump < 2 || !is_ident_continue(content[index + offset_jump - 1]) {
+        return true
+    }
+    if index > 0 && is_ident_continue(content[index - 1]) {
+        return false
+    }
+    let after = index + offset_jump
+    after >= content.len() || !is_ident_continue(content[after])
+}
+
+priv fn comment_token_opens(feature: LanguageFeature, content: [u8], index: u64, offset_jump: u64) -> bool {
+    if feature.word_comments && !comment_opens_here(content, index, offset_jump) {
+        return false
+    }
+    if feature.comment_is_word && !comment_word_stands_alone(content, index, offset_jump) {
+        return false
+    }
+    true
+}
+
+@overflow(wrap)
+priv fn has_non_ws_before(content: [u8], index: u64) -> bool {
+    let i = index
+    while i > 0 {
+        i -= 1
+        if !is_ws_byte(content[i]) {
+            return true
+        }
+    }
+    false
+}
+
+@overflow(wrap)
+priv fn next_non_ws_index(content: [u8], start_index: u64) -> u64 {
+    let i = start_index
+    let n = content.len()
+    while i < n && is_ws_byte(content[i]) {
+        i += 1
+    }
+    i
+}
+
+@overflow(wrap)
+priv fn has_postfix_exclude(content: [u8], index: u64, offset_jump: u64, excludes: [Vec<u8>]) -> bool {
+    if index + offset_jump > content.len() {
+        return false
+    }
+    let token = content[index..(index + offset_jump)]
+    for excl in excludes {
+        let eb = excl.view_of()
+        if eb.len() < offset_jump || !std.bytes.eq(token, eb[..offset_jump]) {
+            continue
+        }
+        let rem = eb[offset_jump..]
+        if rem.len() == 0 {
+            return true
+        }
+        let next = next_non_ws_index(content, index + offset_jump)
+        if next + rem.len() > content.len() || !std.bytes.eq(content[next..(next + rem.len())], rem) {
+            continue
+        }
+        let after = next + rem.len()
+        if is_ident_continue(rem[rem.len() - 1]) {
+            return after == content.len() || !is_ident_continue(content[after])
+        }
+        return true
+    }
+    false
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn bump_complexity(
+    mut job: FileJob,
+    cognitive_nesting: i64,
+    opts: LoopOpts,
+    mut diag: CountDiagnostics,
+) {
+    job.complexity += 1
+    if opts.track_complexity_lines {
+        let n = diag.complexity_line.len()
+        if n > 0 {
+            diag.complexity_line[n - 1] += 1
+        }
+    }
+    if opts.cognitive {
+        let weight = 1 + cognitive_nesting
+        job.cognitive += weight
+        if opts.track_complexity_lines {
+            let cn = diag.cognitive_line.len()
+            if cn > 0 {
+                diag.cognitive_line[cn - 1] += weight
+            }
+        }
+    }
+}
+
+priv fn count_complexity_postfix(
+    mut job: FileJob,
+    content: [u8],
+    index: u64,
+    offset_jump: u64,
+    excludes: [Vec<u8>],
+    cognitive_nesting: i64,
+    opts: LoopOpts,
+    mut diag: CountDiagnostics,
+) {
+    if index == 0 {
+        return
+    }
+    if is_ws_byte(content[index - 1]) && !has_non_ws_before(content, index - 1) {
+        return
+    }
+    if excludes.len() > 0 && has_postfix_exclude(content, index, offset_jump, excludes) {
+        return
+    }
+    bump_complexity(mut job, cognitive_nesting, opts, mut diag)
+}
+
+priv fn mark_code_range(mut diag: CountDiagnostics, start: u64, end_incl: u64) {
+    if !diag.classify_content {
+        return
+    }
+    let lim = diag.content_byte_type.len()
+    let i = start
+    while i <= end_incl && i < lim {
+        diag.content_byte_type[i] = BYTE_TYPE_CODE
+        i += 1
+    }
+}
+
+priv fn count_check_on_last_byte(
+    mut job: FileJob,
+    content: [u8],
+    index: u64,
+    feature: LanguageFeature,
+    cognitive_nesting: i64,
+    opts: LoopOpts,
+    mut diag: CountDiagnostics,
+) {
+    let m = trie_match(feature.tokens, content[index..])
+    if m.typ == T_COMPLEXITY {
+        let length = trie_check_length(feature.tokens, content, index, m.depth)
+        if (index == 0 || !is_ident_continue(content[index - 1]))
+            && ibmi_complexity_token(job.language, content, index, length, opts.custom_overridden)
+        {
+            bump_complexity(mut job, cognitive_nesting, opts, mut diag)
+        }
+    } else if m.typ == T_COMPLEXITY_POSTFIX {
+        count_complexity_postfix(
+            mut job,
+            content,
+            index,
+            m.depth,
+            feature.postfix_excludes.view_of(),
+            cognitive_nesting,
+            opts,
+            mut diag,
+        )
+    }
+}
+
+// ============================================================================
+// Raw Strings, Heredocs, Closer Helpers (`workers.go:486-528, 1002-1248`)
+// ============================================================================
+
+const MAX_RAW_STRING_DELIMITER: u64 = 16
+
+@overflow(wrap)
+priv fn closer_runs_on(content: [u8], index: u64, end_point: u64, closer: [u8]) -> bool {
+    if closer.len() < 3 {
+        return false
+    }
+    let last = closer[closer.len() - 1]
+    for b in closer {
+        if b != last {
+            return false
+        }
+    }
+    let next = index + closer.len()
+    next < end_point && content[next] == last
+}
+
+@overflow(wrap)
+priv fn closer_escaped_at(content: [u8], index: u64, end_point: u64, closer: [u8], escapes: [u8]) -> bool {
+    if escapes.len() == 0 {
+        return false
+    }
+    let next = index + closer.len()
+    if next >= end_point {
+        return false
+    }
+    std.bytes.find_byte(escapes, 0, escapes.len(), content[next]) < escapes.len()
+}
+
+@overflow(wrap)
+priv fn doubled_closer_at(content: [u8], index: u64, end_point: u64, closer: [u8]) -> bool {
+    closer.len() == 1 && index + 1 < end_point && content[index + 1] == closer[0]
+}
+
+@overflow(wrap)
+priv fn raw_string_end_into(content: [u8], index: u64, terminator: u8, mut end_string: Vec<u8>) -> Option<u64> {
+    let limit = index + MAX_RAW_STRING_DELIMITER + 1
+    let hi = if limit < content.len() { limit } else { content.len() }
+    let i = index
+    while i < hi {
+        let b = content[i]
+        if b == '(' {
+            end_string.clear()
+            end_string.push(')')
+            for k in index..i {
+                end_string.push(content[k])
+            }
+            end_string.push(terminator)
+            return .Some(i)
+        }
+        if b == ')' || b == '\\' || b == ' ' || b == '\t' || b == '\n' || b == '\r' {
+            return .None
+        }
+        i += 1
+    }
+    .None
+}
+
+priv fn heredoc_closes_at(content: [u8], index: u64, word: [u8], tabs: bool) -> bool {
+    if !bytes_has_prefix(content[index..], word) {
+        return false
+    }
+    let before = index
+    while tabs && before > 0 && content[before - 1] == '\t' {
+        before -= 1
+    }
+    if before > 0 && content[before - 1] != '\n' {
+        return false
+    }
+    let end = index + word.len()
+    if end < content.len() && content[end] == '\r' {
+        end += 1
+    }
+    end >= content.len() || content[end] == '\n'
+}
+
+priv fn find_subslice(hay: [u8], needle: [u8]) -> Option<u64> {
+    if needle.len() == 0 {
+        return .Some(0)
+    }
+    if needle.len() > hay.len() {
+        return .None
+    }
+    let first = needle[0]
+    let limit = hay.len() - needle.len() + 1
+    let pos: u64 = 0
+    while pos < limit {
+        let at = std.bytes.find_byte(hay, pos, limit, first)
+        if at == limit {
+            return .None
+        }
+        if std.bytes.eq(hay[at..(at + needle.len())], needle) {
+            return .Some(at)
+        }
+        pos = at + 1
+    }
+    .None
+}
+
+priv fn heredoc_closed_below(content: [u8], start_index: u64, word: [u8], tabs: bool) -> bool {
+    let idx = start_index
+    while idx < content.len() {
+        let .Some(found) = find_subslice(content[idx..], word) else {
+            return false
+        }
+        idx += found
+        if heredoc_closes_at(content, idx, word, tabs) {
+            return true
+        }
+        idx += 1
+    }
+    false
+}
+
+priv fn heredoc_closer(content: [u8], start_after: u64) -> Option<(Vec<u8>, u64)> {
+    let after = start_after
+    let n = content.len()
+    if after >= n || content[after] == '<' {
+        return .None
+    }
+    let tabs = false
+    if content[after] == '-' {
+        tabs = true
+        after += 1
+    }
+    while after < n && (content[after] == ' ' || content[after] == '\t') {
+        after += 1
+    }
+    if after >= n {
+        return .None
+    }
+
+    let word: [u8] = b""
+    let last: u64 = 0
+    let has_word = false
+
+    let b0 = content[after]
+    if b0 == '\'' || b0 == '"' {
+        let i = after + 1
+        while i < n && content[i] != '\n' {
+            if content[i] == b0 {
+                word = content[(after + 1)..i]
+                last = i
+                has_word = true
+                break
+            }
+            i += 1
+        }
+    } else {
+        let start = after
+        if content[start] == '\\' {
+            start += 1
+        }
+        if start < n && is_ident_continue(content[start]) && !(content[start] >= '0' && content[start] <= '9') {
+            let i = start
+            while i < n && is_ident_continue(content[i]) {
+                i += 1
+            }
+            word = content[start..i]
+            last = i - 1
+            has_word = true
+        }
+    }
+
+    if !has_word || word.len() == 0 || !heredoc_closed_below(content, last + 1, word, tabs) {
+        return .None
+    }
+
+    let closer = Vec.with_capacity<u8>(word.len() + 2)
+    closer.push('\n')
+    if tabs {
+        closer.push('\t')
+    }
+    for wb in word {
+        closer.push(wb)
+    }
+    .Some((move closer, last))
+}
+
+priv fn heredoc_state(
+    content: [u8],
+    index: u64,
+    end_point: u64,
+    closer: [u8],
+    mut diag: CountDiagnostics,
+) -> (u64, u8) {
+    let word = closer[1..]
+    let tabs = false
+    if word.len() > 0 && word[0] == '\t' {
+        word = word[1..]
+        tabs = true
+    }
+
+    let closes = heredoc_closes_at(content, index, word, tabs)
+    let stop = if closes {
+        index + word.len() - 1
+    } else if index < end_point {
+        let nl = std.bytes.find_byte(content, index, end_point, '\n')
+        if nl < end_point { nl } else { end_point - 1 }
+    } else {
+        index
+    }
+
+    if diag.classify_content {
+        let lim = diag.content_byte_type.len()
+        let i = index
+        while i <= stop && i < lim {
+            diag.content_byte_type[i] = BYTE_TYPE_STRING
+            i += 1
+        }
+    }
+
+    if closes {
+        (stop, S_CODE)
+    } else {
+        (stop, S_STRING)
+    }
+}
+
+@inline(always)
+priv fn set_vec_bytes(mut dst: Vec<u8>, src: [u8]) {
+    dst.clear()
+    for b in src {
+        dst.push(b)
+    }
+}
+
+priv fn prepare_string(
+    feature: LanguageFeature,
+    content: [u8],
+    index: u64,
+    token_length: u64,
+    end_string_slice: [u8],
+    mut end_string: Vec<u8>,
+) -> (u64, bool) {
+    if feature.has_special_quote {
+        for q in feature.quotes {
+            if q.doc_string || q.ignore_escape || q.delimited {
+                let start_bytes: [u8] = q.start
+                if bytes_has_prefix(content[index..], start_bytes) {
+                    let after_start = index + start_bytes.len()
+                    if q.delimited {
+                        let end_bytes: [u8] = q.end
+                        if end_bytes.len() > 0 {
+                            if raw_string_end_into(content, after_start, end_bytes[end_bytes.len() - 1], mut end_string) is .Some(bracket) {
+                                return (bracket, true)
+                            }
+                        }
+                    }
+                    let next_idx = if after_start > 0 { after_start - 1 } else { 0 }
+                    let clamped = if next_idx >= content.len() { content.len() - 1 } else { next_idx }
+                    set_vec_bytes(mut end_string, end_string_slice)
+                    return (clamped, true)
+                }
+            }
+        }
+    }
+    let step = if token_length > 1 { token_length - 1 } else { 0 }
+    set_vec_bytes(mut end_string, end_string_slice)
+    (index + step, false)
+}
+
+// ============================================================================
+// FSM States (`stringState`, `docStringState`, `commentState`, `blankState`, `codeState`)
+// ============================================================================
+
+@overflow(wrap)
+@inline(always)
+priv fn is_escaped_at(content: [u8], i: u64, escape: u8) -> bool {
+    if i == 0 || content[i - 1] != escape {
+        return false
+    }
+    // Exact Go parity: loop runs `j > 0`, stopping before index 0 (`workers.go:428`).
+    let num_escapes: u64 = 0
+    let j = i - 1
+    while j > 0 {
+        if content[j] != escape {
+            break
+        }
+        num_escapes += 1
+        j -= 1
+    }
+    (num_escapes & 1) != 0
+}
+
+@overflow(wrap)
+priv fn string_state(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    end_string: [u8],
+    current_state: u8,
+    ignore_escape: bool,
+    escape: u8,
+    doubled_quote: bool,
+    closer_escapes: [u8],
+    mut diag: CountDiagnostics,
+) -> (u64, u8) {
+    let index = start_index
+    if end_string.len() > 1 && end_string[0] == '\n' {
+        return heredoc_state(content, index, end_point, end_string, mut diag)
+    }
+
+    let end_len = end_string.len()
+    if !diag.classify_content && end_len > 0 {
+        let end_first = end_string[0]
+        let i = index
+        while i < end_point {
+            let nl = std.bytes.find_byte(content, i, end_point, '\n')
+            while i < nl {
+                let hit = std.bytes.find_byte(content, i, nl, end_first)
+                if hit == nl {
+                    i = nl
+                    break
+                }
+                index = hit
+                if ignore_escape || !is_escaped_at(content, hit, escape) {
+                    if check_for_match_single(end_first, hit, end_point, end_string, content) {
+                        if ignore_escape && closer_runs_on(content, hit, end_point, end_string) {
+                            i = hit + 1
+                            continue
+                        }
+                        if ignore_escape && closer_escaped_at(content, hit, end_point, end_string, closer_escapes) {
+                            let skip_to = hit + end_len
+                            index = skip_to
+                            i = skip_to + 1
+                            continue
+                        }
+                        if ignore_escape && doubled_quote && doubled_closer_at(content, hit, end_point, end_string) {
+                            index = hit + 1
+                            i = hit + 2
+                            continue
+                        }
+                        return (hit + end_len - 1, S_CODE)
+                    }
+                }
+                i = hit + 1
+            }
+            if i == nl {
+                if nl < end_point {
+                    return (nl, current_state)
+                }
+                return (end_point - 1, current_state)
+            }
+        }
+        return (index, current_state)
+    }
+
+    let i = index
+    while i < end_point {
+        index = i
+        if diag.classify_content {
+            diag.content_byte_type[i] = BYTE_TYPE_STRING
+        }
+        let b = content[i]
+        if b == '\n' {
+            return (i, current_state)
+        }
+
+        if ignore_escape || !is_escaped_at(content, i, escape) {
+            if check_for_match_single(b, i, end_point, end_string, content) {
+                if ignore_escape && closer_runs_on(content, i, end_point, end_string) {
+                    i += 1
+                    continue
+                }
+                if ignore_escape && closer_escaped_at(content, i, end_point, end_string, closer_escapes) {
+                    if diag.classify_content {
+                        let k = i + 1
+                        while k <= i + end_len && k < diag.content_byte_type.len() {
+                            diag.content_byte_type[k] = BYTE_TYPE_STRING
+                            k += 1
+                        }
+                    }
+                    i += end_len
+                    index = i
+                    i += 1
+                    continue
+                }
+                if ignore_escape && doubled_quote && doubled_closer_at(content, i, end_point, end_string) {
+                    i += 1
+                    index = i
+                    if diag.classify_content && i < diag.content_byte_type.len() {
+                        diag.content_byte_type[i] = BYTE_TYPE_STRING
+                    }
+                    i += 1
+                    continue
+                }
+                return (i + end_len - 1, S_CODE)
+            }
+        }
+        i += 1
+    }
+    (index, current_state)
+}
+
+@overflow(wrap)
+priv fn doc_string_state(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    end_string: [u8],
+    current_state: u8,
+    mut diag: CountDiagnostics,
+) -> (u64, u8) {
+    let index = start_index
+    let end_len = end_string.len()
+    if !diag.classify_content && end_len > 0 {
+        if index >= end_point {
+            return (index, current_state)
+        }
+        let end_first = end_string[0]
+        let nl = std.bytes.find_byte(content, index, end_point, '\n')
+        let i = index
+        while i < nl {
+            let hit = std.bytes.find_byte(content, i, nl, end_first)
+            if hit == nl {
+                break
+            }
+            if (hit == 0 || content[hit - 1] != '\\')
+                && check_for_match_single(end_first, hit, end_point, end_string, content)
+            {
+                let j = hit + end_len
+                while j <= end_point {
+                    let jb = content[j]
+                    if jb == '\n' {
+                        return (hit, S_COMMENT)
+                    }
+                    if !is_ws_byte(jb) {
+                        return (hit, S_CODE)
+                    }
+                    j += 1
+                }
+                return (hit, S_CODE)
+            }
+            i = hit + 1
+        }
+        if nl < end_point {
+            return (nl, current_state)
+        }
+        return (end_point - 1, current_state)
+    }
+
+    let i = index
+    while i < end_point {
+        index = i
+        if diag.classify_content {
+            diag.content_byte_type[i] = BYTE_TYPE_COMMENT
+        }
+        let b = content[i]
+        if b == '\n' {
+            return (i, current_state)
+        }
+        if i == 0 || content[i - 1] != '\\' {
+            if check_for_match_single(b, i, end_point, end_string, content) {
+                let j = i + end_len
+                while j <= end_point {
+                    let jb = content[j]
+                    if jb == '\n' {
+                        return (i, S_COMMENT)
+                    }
+                    if !is_ws_byte(jb) {
+                        return (i, S_CODE)
+                    }
+                    j += 1
+                }
+                return (i, S_CODE)
+            }
+        }
+        i += 1
+    }
+    (index, current_state)
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn comment_closer_bytes(feature: LanguageFeature, closer: CommentCloser) -> [u8] {
+    if closer.from_ml_trie {
+        trie_close_bytes(feature.multi_line_comments, closer.close_node)
+    } else {
+        trie_close_bytes(feature.tokens, closer.close_node)
+    }
+}
+
+@overflow(wrap)
+priv fn comment_state(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    init_state: u8,
+    mut end_comments: Vec<CommentCloser>,
+    mut end_string: Vec<u8>,
+    feature: LanguageFeature,
+    mut diag: CountDiagnostics,
+) -> (u64, u8) {
+    let index = start_index
+    let current_state = init_state
+    let top_idx = end_comments.len() - 1
+    let top_slice = comment_closer_bytes(feature, end_comments[top_idx])
+    let top_len = top_slice.len()
+
+    if !feature.nested && !diag.classify_content && top_len > 0 {
+        if index >= end_point {
+            return (index, current_state)
+        }
+        let top_first = top_slice[0]
+        let nl = std.bytes.find_byte(content, index, end_point, '\n')
+        let i = index
+        while i < nl {
+            let hit = std.bytes.find_byte(content, i, nl, top_first)
+            if hit == nl {
+                break
+            }
+            if check_for_match_single(top_first, hit, end_point, top_slice, content) {
+                end_comments.truncate(top_idx)
+                if end_comments.len() == 0 {
+                    if current_state == S_MULTICOMMENT_CODE {
+                        current_state = S_CODE
+                    } else {
+                        current_state = S_MULTICOMMENT_BLANK
+                    }
+                }
+                let step = if top_len > 1 { top_len - 1 } else { 0 }
+                return (hit + step, current_state)
+            }
+            i = hit + 1
+        }
+        if nl < end_point {
+            return (nl, current_state)
+        }
+        return (end_point - 1, current_state)
+    }
+
+    let i = index
+    while i < end_point {
+        let cur_byte = content[i]
+        index = i
+        if diag.classify_content {
+            diag.content_byte_type[i] = BYTE_TYPE_COMMENT
+        }
+        if cur_byte == '\n' {
+            return (i, current_state)
+        }
+        if check_for_match_single(cur_byte, i, end_point, top_slice, content) {
+            end_comments.truncate(top_idx)
+            if end_comments.len() == 0 {
+                if current_state == S_MULTICOMMENT_CODE {
+                    current_state = S_CODE
+                } else {
+                    current_state = S_MULTICOMMENT_BLANK
+                }
+            }
+            let step = if top_len > 1 { top_len - 1 } else { 0 }
+            return (i + step, current_state)
+        }
+        if feature.nested || end_comments.len() == 0 {
+            let m = trie_match(feature.multi_line_comments, content[i..])
+            if m.typ != T_NONE {
+                let closer_slice = trie_close_bytes(feature.multi_line_comments, m.close_node)
+                set_vec_bytes(mut end_string, closer_slice)
+                end_comments.push(CommentCloser { from_ml_trie: true, close_node: m.close_node })
+                let step = if m.depth > 1 { m.depth - 1 } else { 0 }
+                return (i + step, current_state)
+            }
+        }
+        i += 1
+    }
+    (index, current_state)
+}
+
+@overflow(wrap)
+priv fn blank_state(
+    mut job: FileJob,
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    mut end_comments: Vec<CommentCloser>,
+    mut end_string: Vec<u8>,
+    feature: LanguageFeature,
+    cognitive_nesting: i64,
+    opts: LoopOpts,
+    mut diag: CountDiagnostics,
+) -> (u64, u8, bool) {
+    let index = start_index
+    let first_b = content[index]
+    if opts.rust_char_hook && first_b == '\'' {
+        if rust_char_literal_end(content, index, end_point) is .Some(end_at) {
+            mark_code_range(mut diag, index, end_at)
+            return (end_at, S_CODE, false)
+        }
+        if diag.classify_content {
+            diag.content_byte_type[index] = BYTE_TYPE_CODE
+        }
+        return (index, S_CODE, false)
+    }
+
+    if !feature.token_first[first_b.to_u64()] {
+        if diag.classify_content {
+            diag.content_byte_type[index] = BYTE_TYPE_CODE
+        }
+        return (index, S_CODE, false)
+    }
+
+    let m = trie_match(feature.tokens, content[index..])
+    if m.typ == T_ML_COMMENT {
+        if feature.nested || end_comments.len() == 0 {
+            let closer_slice = trie_close_bytes(feature.tokens, m.close_node)
+            set_vec_bytes(mut end_string, closer_slice)
+            end_comments.push(CommentCloser { from_ml_trie: false, close_node: m.close_node })
+            let step = if m.depth > 1 { m.depth - 1 } else { 0 }
+            index += step
+            if diag.classify_content && index < diag.content_byte_type.len() {
+                diag.content_byte_type[index] = BYTE_TYPE_COMMENT
+            }
+            return (index, S_MULTICOMMENT, false)
+        }
+        return (index, S_BLANK, false)
+    }
+
+    if m.typ == T_SL_COMMENT {
+        if comment_token_opens(feature, content, index, m.depth) {
+            if diag.classify_content {
+                diag.content_byte_type[index] = BYTE_TYPE_COMMENT
+            }
+            set_vec_bytes(mut end_string, trie_close_bytes(feature.tokens, m.close_node))
+            return (index, S_COMMENT, false)
+        }
+        if diag.classify_content {
+            diag.content_byte_type[index] = BYTE_TYPE_CODE
+        }
+        return (index, S_CODE, false)
+    }
+
+    if m.typ == T_STRING {
+        let close_slice = trie_close_bytes(feature.tokens, m.close_node)
+        let (new_idx, ignore_esc) = prepare_string(feature, content, index, m.depth, close_slice, mut end_string)
+        if feature.has_doc_string {
+            let is_doc = for q in feature.quotes {
+                if q.doc_string {
+                    let qeb: [u8] = q.end
+                    if std.bytes.eq(qeb, end_string.view_of()) {
+                        break true
+                    }
+                }
+            } else {
+                false
+            }
+            if is_doc {
+                if diag.classify_content {
+                    diag.content_byte_type[new_idx] = BYTE_TYPE_COMMENT
+                }
+                return (new_idx, S_DOC_STRING, ignore_esc)
+            }
+        }
+        if diag.classify_content {
+            diag.content_byte_type[new_idx] = BYTE_TYPE_STRING
+        }
+        return (new_idx, S_STRING, ignore_esc)
+    }
+
+    if m.typ == T_COMPLEXITY {
+        if diag.classify_content {
+            diag.content_byte_type[index] = BYTE_TYPE_CODE
+        }
+        let length = trie_check_length(feature.tokens, content, index, m.depth)
+        if (index == 0 || !is_ident_continue(content[index - 1]))
+            && ibmi_complexity_token(job.language, content, index, length, opts.custom_overridden)
+        {
+            bump_complexity(mut job, cognitive_nesting, opts, mut diag)
+        }
+        let end_at = index + length - 1
+        mark_code_range(mut diag, index, end_at)
+        return (end_at, S_CODE, false)
+    }
+
+    if m.typ == T_COMPLEXITY_POSTFIX {
+        count_complexity_postfix(
+            mut job,
+            content,
+            index,
+            m.depth,
+            feature.postfix_excludes.view_of(),
+            cognitive_nesting,
+            opts,
+            mut diag,
+        )
+        let length = trie_check_length(feature.tokens, content, index, m.depth)
+        let end_at = index + length - 1
+        mark_code_range(mut diag, index, end_at)
+        return (end_at, S_CODE, false)
+    }
+
+    if m.typ == T_CODE {
+        let step = if m.depth > 1 { m.depth - 1 } else { 0 }
+        let end_at = index + step
+        mark_code_range(mut diag, index, end_at)
+        return (end_at, S_CODE, false)
+    }
+
+    if m.typ == T_HEREDOC {
+        if heredoc_closer(content, index + 2) is .Some((closer, last)) {
+            if diag.classify_content {
+                diag.content_byte_type[index] = BYTE_TYPE_STRING
+            }
+            set_vec_bytes(mut end_string, closer.view_of())
+            return (last, S_STRING, true)
+        }
+        if diag.classify_content {
+            diag.content_byte_type[index] = BYTE_TYPE_CODE
+        }
+        return (index + 1, S_CODE, false)
+    }
+
+    // Default / T_NONE: check JS/TS regex literal at line start (`jsBlankState` / `tsBlankState`).
+    if opts.ecma_regex_hook && first_b == '/' {
+        if ecma_skip_regex(content, index, end_point, opts.bom_skip) is .Some(end_at) {
+            mark_code_range(mut diag, index, end_at)
+            return (end_at, S_CODE, false)
+        }
+    }
+
+    if diag.classify_content {
+        diag.content_byte_type[index] = BYTE_TYPE_CODE
+    }
+    (index, S_CODE, false)
+}
+
+/// Fast 8-byte SWAR scan to the next byte where `stop_mask[b] != 0`.
+@overflow(wrap)
+@inline(always)
+priv fn scan_stop_mask(content: [u8], start_i: u64, end_point: u64, mask: [u8; 256]) -> u64 {
+    let i = start_i
+    while i + 8 <= end_point {
+        let m: u64 = mask[content[i].to_u64()].to_u64()
+            | (mask[content[i + 1].to_u64()].to_u64() << 1)
+            | (mask[content[i + 2].to_u64()].to_u64() << 2)
+            | (mask[content[i + 3].to_u64()].to_u64() << 3)
+            | (mask[content[i + 4].to_u64()].to_u64() << 4)
+            | (mask[content[i + 5].to_u64()].to_u64() << 5)
+            | (mask[content[i + 6].to_u64()].to_u64() << 6)
+            | (mask[content[i + 7].to_u64()].to_u64() << 7)
+        if m == 0 {
+            i += 8
+            continue
+        }
+        return i + m.trailing_zeros()
+    }
+    while i < end_point {
+        if mask[content[i].to_u64()] != 0 {
+            return i
+        }
+        i += 1
+    }
+    end_point
+}
+
+@overflow(wrap)
+priv fn code_state_slow(
+    mut job: FileJob,
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    init_state: u8,
+    mut end_string: Vec<u8>,
+    mut end_comments: Vec<CommentCloser>,
+    feature: LanguageFeature,
+    cognitive_nesting: i64,
+    opts: LoopOpts,
+    mut diag: CountDiagnostics,
+) -> (u64, u8, bool) {
+    let index = start_index
+    let current_state = init_state
+    if index == end_point && index + 1 == content.len() {
+        count_check_on_last_byte(mut job, content, index, feature, cognitive_nesting, opts, mut diag)
+        return (index, current_state, false)
+    }
+
+    let i = index
+    while i < end_point {
+        let cur_byte = content[i]
+        index = i
+        if diag.classify_content {
+            diag.content_byte_type[i] = BYTE_TYPE_CODE
+        }
+        if cur_byte == '\n' {
+            return (i, current_state, false)
+        }
+        if is_binary_at(i, cur_byte, opts.disable_check_binary) {
+            job.binary = true
+            return (i, current_state, false)
+        }
+        if should_process_byte(cur_byte, feature.process_mask) {
+            let m = trie_match(feature.tokens, content[i..])
+            if m.typ == T_STRING {
+                let close_slice = trie_close_bytes(feature.tokens, m.close_node)
+                let (ni, ignore_esc) = prepare_string(feature, content, index, m.depth, close_slice, mut end_string)
+                if ni == 0 || content[ni - 1] != feature.escape {
+                    current_state = S_STRING
+                }
+                return (ni, current_state, ignore_esc)
+            } else if m.typ == T_SL_COMMENT {
+                if feature.word_comments && !comment_opens_here(content, index, m.depth) {
+                    let step = if m.depth > 1 { m.depth - 1 } else { 0 }
+                    let end_at = i + step
+                    mark_code_range(mut diag, i + 1, end_at)
+                    i = end_at + 1
+                    index = end_at
+                    continue
+                }
+                set_vec_bytes(mut end_string, trie_close_bytes(feature.tokens, m.close_node))
+                return (i, S_COMMENT_CODE, false)
+            } else if m.typ == T_ML_COMMENT {
+                if feature.nested || end_comments.len() == 0 {
+                    let closer_slice = trie_close_bytes(feature.tokens, m.close_node)
+                    set_vec_bytes(mut end_string, closer_slice)
+                    end_comments.push(CommentCloser { from_ml_trie: false, close_node: m.close_node })
+                    let step = if m.depth > 1 { m.depth - 1 } else { 0 }
+                    return (i + step, S_MULTICOMMENT_CODE, false)
+                }
+            } else if m.typ == T_COMPLEXITY {
+                let length = trie_check_length(feature.tokens, content, i, m.depth)
+                if (index == 0 || !is_ident_continue(content[index - 1]))
+                    && ibmi_complexity_token(job.language, content, index, length, opts.custom_overridden)
+                {
+                    bump_complexity(mut job, cognitive_nesting, opts, mut diag)
+                }
+                let end_at = i + length - 1
+                mark_code_range(mut diag, i + 1, end_at)
+                i = end_at + 1
+                index = end_at
+                continue
+            } else if m.typ == T_COMPLEXITY_POSTFIX {
+                count_complexity_postfix(
+                    mut job,
+                    content,
+                    index,
+                    m.depth,
+                    feature.postfix_excludes.view_of(),
+                    cognitive_nesting,
+                    opts,
+                    mut diag,
+                )
+                let length = trie_check_length(feature.tokens, content, i, m.depth)
+                let end_at = i + length - 1
+                mark_code_range(mut diag, i + 1, end_at)
+                i = end_at + 1
+                index = end_at
+                continue
+            } else if m.typ == T_CODE {
+                let step = if m.depth > 1 { m.depth - 1 } else { 0 }
+                let end_at = i + step
+                mark_code_range(mut diag, i + 1, end_at)
+                i = end_at + 1
+                index = end_at
+                continue
+            } else if m.typ == T_HEREDOC {
+                if heredoc_closer(content, i + 2) is .Some((closer, last)) {
+                    set_vec_bytes(mut end_string, closer.view_of())
+                    return (last, S_STRING, true)
+                }
+                i += 2
+                continue
+            }
+        }
+        i += 1
+    }
+    (index, current_state, false)
+}
+
+@overflow(wrap)
+priv fn code_state(
+    mut job: FileJob,
+    content: [u8],
+    start_index: u64,
+    init_end_point: u64,
+    init_state: u8,
+    mut end_string: Vec<u8>,
+    mut end_comments: Vec<CommentCloser>,
+    feature: LanguageFeature,
+    stop_mask: [u8; 256],
+    cognitive_nesting: i64,
+    opts: LoopOpts,
+    mut diag: CountDiagnostics,
+) -> (u64, u8, bool) {
+    let index = start_index
+    let end_point = init_end_point
+    let current_state = init_state
+    if end_point > content.len() && end_point > 0 {
+        end_point -= 1
+    }
+    if opts.classify_content {
+        return code_state_slow(
+            mut job,
+            content,
+            index,
+            end_point,
+            current_state,
+            mut end_string,
+            mut end_comments,
+            feature,
+            cognitive_nesting,
+            opts,
+            mut diag,
+        )
+    }
+
+    if index == end_point && index + 1 == content.len() {
+        count_check_on_last_byte(mut job, content, index, feature, cognitive_nesting, opts, mut diag)
+        return (index, current_state, false)
+    }
+
+    let start = index
+    let i = start
+    while i < end_point {
+        let hit = scan_stop_mask(content, i, end_point, stop_mask)
+        if hit >= end_point {
+            i = end_point
+            break
+        }
+        i = hit
+        index = i
+        let cur_byte = content[i]
+
+        if cur_byte == '\n' {
+            return (i, current_state, false)
+        }
+        if cur_byte == 0u8 && is_binary_at(i, cur_byte, opts.disable_check_binary) {
+            job.binary = true
+            return (i, current_state, false)
+        }
+        if opts.rust_char_hook && cur_byte == '\'' {
+            if rust_char_literal_end(content, i, end_point) is .Some(end_at) {
+                i = end_at + 1
+                continue
+            }
+            i += 1
+            continue
+        }
+
+        let m = trie_match(feature.tokens, content[i..])
+        if m.typ == T_STRING {
+            let close_slice = trie_close_bytes(feature.tokens, m.close_node)
+            let (ni, ignore_esc) = prepare_string(feature, content, index, m.depth, close_slice, mut end_string)
+            if ni == 0 || content[ni - 1] != feature.escape {
+                current_state = S_STRING
+            }
+            return (ni, current_state, ignore_esc)
+        } else if m.typ == T_SL_COMMENT {
+            if feature.word_comments && !comment_opens_here(content, index, m.depth) {
+                let step = if m.depth > 1 { m.depth - 1 } else { 0 }
+                i = i + step + 1
+                continue
+            }
+            set_vec_bytes(mut end_string, trie_close_bytes(feature.tokens, m.close_node))
+            return (i, S_COMMENT_CODE, false)
+        } else if m.typ == T_ML_COMMENT {
+            if feature.nested || end_comments.len() == 0 {
+                let closer_slice = trie_close_bytes(feature.tokens, m.close_node)
+                set_vec_bytes(mut end_string, closer_slice)
+                end_comments.push(CommentCloser { from_ml_trie: false, close_node: m.close_node })
+                let step = if m.depth > 1 { m.depth - 1 } else { 0 }
+                return (i + step, S_MULTICOMMENT_CODE, false)
+            }
+        } else if m.typ == T_COMPLEXITY {
+            let length = trie_check_length(feature.tokens, content, i, m.depth)
+            if (index == 0 || !is_ident_continue(content[index - 1]))
+                && ibmi_complexity_token(job.language, content, index, length, opts.custom_overridden)
+            {
+                bump_complexity(mut job, cognitive_nesting, opts, mut diag)
+            }
+            i += length
+            continue
+        } else if m.typ == T_COMPLEXITY_POSTFIX {
+            count_complexity_postfix(
+                mut job,
+                content,
+                index,
+                m.depth,
+                feature.postfix_excludes.view_of(),
+                cognitive_nesting,
+                opts,
+                mut diag,
+            )
+            let length = trie_check_length(feature.tokens, content, i, m.depth)
+            i += length
+            continue
+        } else if m.typ == T_CODE {
+            let step = if m.depth > 1 { m.depth - 1 } else { 0 }
+            i = i + step + 1
+            continue
+        } else if m.typ == T_HEREDOC {
+            if heredoc_closer(content, i + 2) is .Some((closer, last)) {
+                set_vec_bytes(mut end_string, closer.view_of())
+                return (last, S_STRING, true)
+            }
+            i += 2
+            continue
+        } else if opts.ecma_regex_hook && cur_byte == '/' {
+            if ecma_skip_regex(content, i, end_point, opts.bom_skip) is .Some(end_at) {
+                i = end_at + 1
+                continue
+            }
+        }
+
+        i += 1
+    }
+
+    if end_point > start {
+        let clamped = if i < end_point + 1 { i } else { end_point + 1 }
+        index = clamped - 1
+    }
+    (index, current_state, false)
+}
+
+// ============================================================================
+// Header Comments, Reported Lines (ULOC & MaxMean), Generated Dir (`workers.go:1251-1371`)
+// ============================================================================
+
+priv fn record_header_comment(mut job: FileJob, opts: LoopOpts) {
+    if !opts.ignore_header_comments || job.code != 0 {
+        return
+    }
+    job.header_comment_count += 1
+    if opts.uloc_or_max_mean {
+        let line_no = job.lines.to_u64()
+        let n = job.header_comment_ranges.len()
+        if n > 0 {
+            let prev = job.header_comment_ranges[n - 1]
+            if prev.start + prev.count == line_no {
+                job.header_comment_ranges[n - 1] = LineRange { start: prev.start, count: prev.count + 1 }
+                return
+            }
+        }
+        job.header_comment_ranges.push(LineRange { start: line_no, count: 1 })
+    }
+}
+
+/// Processes `reportedLines()` matching `ref/scc/processor/workers.go:1277-1304` exactly:
+/// strips any 1-based `header_ranges` lines, then trims ALL trailing `'\n'` and splits on `'\n'`.
+/// Populates `line_lengths` (when `need_max_mean`) and pushes unique `xxh64` hashes into `uloc_out`
+/// (when `need_uloc`), returning the file's unique line count.
+@overflow(wrap)
+priv fn collect_reported_lines_stats(
+    content: [u8],
+    header_ranges: [LineRange],
+    need_uloc: bool,
+    need_max_mean: bool,
+    mut line_lengths: Vec<u64>,
+    mut uloc_out: Vec<u64>,
+) -> u64 {
+    let filtered = std.bytes.Bytes.new()
+    let has_filtered = false
+    if header_ranges.len() > 0 {
+        has_filtered = true
+        let r_idx: u64 = 0
+        let line_no: u64 = 0
+        let pos: u64 = 0
+        let n = content.len()
+        while pos < n && r_idx < header_ranges.len() {
+            let nl = std.bytes.find_byte(content, pos, n, '\n')
+            let line_end = if nl < n { nl + 1 } else { n }
+            line_no += 1
+            let rng = header_ranges[r_idx]
+            if line_no < rng.start {
+                filtered.push_bytes(content[pos..line_end])
+            } else if line_no + 1 == rng.start + rng.count {
+                r_idx += 1
+            }
+            pos = line_end
+        }
+        if pos < n {
+            filtered.push_bytes(content[pos..n])
+        }
+    }
+
+    let body: [u8] = if has_filtered { filtered.view_of() } else { content }
+    if has_filtered && body.len() == 0 {
+        return 0
+    }
+
+    // Exact Go `strings.TrimRight(content, "\n")` followed by `strings.SplitSeq(..., "\n")`.
+    let trim_end = body.len()
+    while trim_end > 0 && body[trim_end - 1] == '\n' {
+        trim_end -= 1
+    }
+    let trimmed = body[..trim_end]
+
+    let local_uloc = Set.new<u64>()
+    let start: u64 = 0
+    let tlen = trimmed.len()
+    loop () {
+        let nl = std.bytes.find_byte(trimmed, start, tlen, '\n')
+        let line = trimmed[start..nl]
+        if need_max_mean {
+            line_lengths.push(line.len())
+        }
+        if need_uloc {
+            let h = std.hash.xxh64(line, 0u64)
+            if local_uloc.insert(h) {
+                uloc_out.push(h)
+            }
+        }
+        if nl == tlen {
+            break
+        }
+        start = nl + 1
+    }
+
+    local_uloc.len()
+}
+
+/// Normalizes a generated-dir path spec (`ref/scc/processor/workers.go:1309-1320`).
+priv fn normalize_generated_dir(raw: str) -> str {
+    let bytes: [u8] = raw
+    let trimmed = trim_ascii_ws(bytes)
+    if trimmed.len() == 0 {
+        return ""
+    }
+    // Convert '\' to '/' and apply POSIX path.Clean semantics.
+    let segs: Vec<str> = []
+    let i: u64 = 0
+    let n = trimmed.len()
+    while i < n {
+        while i < n && (trimmed[i] == '/' || trimmed[i] == '\\') {
+            i += 1
+        }
+        if i >= n {
+            break
+        }
+        let s = i
+        while i < n && trimmed[i] != '/' && trimmed[i] != '\\' {
+            i += 1
+        }
+        let seg = trimmed[s..i]
+        if std.bytes.eq(seg, b".") {
+            continue
+        }
+        if std.bytes.eq(seg, b"..") {
+            if segs.len() > 0 && segs[segs.len() - 1] != ".." {
+                segs.truncate(segs.len() - 1)
+            } else {
+                segs.push("..")
+            }
+        } else {
+            segs.push(std.text.from_utf8_lossy(seg))
+        }
+    }
+    if segs.len() == 0 {
+        return ""
+    }
+    if segs.len() == 1 && (segs[0] == "." || segs[0] == "..") {
+        return ""
+    }
+    let out = std.bytes.Bytes.new()
+    for idx in 0..segs.len() {
+        if idx > 0 {
+            out.push_byte('/')
+        }
+        out.push_str(segs[idx])
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Normalizes a slice of `--generated-dirs` entries (`workers.go:1324-1332`).
+pub fn normalize_generated_dirs(dirs: [str]) -> Vec<str> {
+    let fixed: Vec<str> = []
+    for d in dirs {
+        let norm = normalize_generated_dir(d)
+        if !norm.is_empty() {
+            fixed.push(move norm)
+        }
+    }
+    fixed
+}
+
+priv fn dir_matches_suffix(dir: [u8], suffix: [u8]) -> bool {
+    if dir.len() < suffix.len() || !bytes_ends_with_slice(dir, suffix) {
+        return false
+    }
+    dir.len() == suffix.len() || dir[dir.len() - suffix.len() - 1] == '/'
+}
+
+priv fn posix_path_dir(location: str) -> str {
+    let raw: [u8] = location
+    let slash_buf = std.bytes.Bytes.with_capacity(raw.len())
+    for b in raw {
+        slash_buf.push_byte(if b == '\\' { '/' } else { b })
+    }
+    let sv = slash_buf.view_of()
+    let .Some(last_slash) = std.bytes.rfind_byte(sv, '/') else {
+        return "."
+    }
+    if last_slash == 0 {
+        return "/"
+    }
+    // Strip trailing slashes on directory portion (`path.Dir` cleans).
+    let end = last_slash
+    while end > 1 && sv[end - 1] == '/' {
+        end -= 1
+    }
+    std.text.from_utf8_lossy(sv[..end])
+}
+
+/// Reports whether `location` resides inside any directory matching `dirs` (segment suffix match)
+/// (`ref/scc/processor/workers.go:1345-1371`).
+pub fn is_generated_dir(location: str, dirs: [str]) -> bool {
+    if dirs.len() == 0 || location.is_empty() {
+        return false
+    }
+    let base_dir = posix_path_dir(location)
+    if base_dir == "." || base_dir.is_empty() || base_dir == "/" {
+        return false
+    }
+    let base_bytes: [u8] = base_dir
+    for d in dirs {
+        let norm = normalize_generated_dir(d)
+        if norm.is_empty() {
+            continue
+        }
+        let nb: [u8] = norm
+        let cur = base_bytes
+        loop () {
+            if dir_matches_suffix(cur, nb) {
+                return true
+            }
+            let .Some(idx) = std.bytes.rfind_byte(cur, '/') else {
+                break
+            }
+            if idx == 0 {
+                break
+            }
+            cur = cur[..idx]
+        }
+    }
+    false
+}
+
+// ============================================================================
+// Main Counting Loop (`countLoopGeneric` & `CountStats`)
+// ============================================================================
+
+@overflow(wrap)
+priv fn count_loop_generic(
+    mut job: FileJob,
+    content: [u8],
+    feature: LanguageFeature,
+    bom_skip: u64,
+    end_point: u64,
+    opts: LoopOpts,
+    mut scratch: CountScratch,
+    mut diag: CountDiagnostics,
+) -> (bool, bool) {
+    // Returns `(completed, large_stopped)`.
+    let current_state = S_BLANK
+    scratch.end_comments.clear()
+    scratch.end_string.clear()
+    scratch.indent_stack.clear()
+    let ignore_escape = false
+
+    let cognitive_nesting: i64 = 0
+    let line_start = bom_skip
+    let need_indent = true
+
+    let overridden = opts.custom_overridden
+    let rpg = !overridden && (job.language == "RPG" || job.language == "RPGLE" || job.language == "SQLRPGLE")
+    let cobol = !overridden && job.language == "COBOL"
+    let fixed_columns = cobol
+        || (!overridden && job.language == "IBM i DDS")
+        || (rpg && (job.language == "RPG" || !rpg_fully_free(content[bom_skip..])))
+    let seq_cols: u64 = if cobol { 6 } else { 5 }
+    let next_fixed = false
+    let format_changed = false
+    let rpg_data = false
+
+    // Prepare stack-local stop mask (adding `'` for Rust char-literal hook when active).
+    let stop_mask = feature.stop_mask
+    if opts.rust_char_hook {
+        stop_mask[39] = 1u8
+    }
+
+    let total = content.len()
+    let index = bom_skip
+    while index < total {
+        let cur_byte = content[index]
+        if index == line_start {
+            if cobol {
+                let (nf, fc) = cobol_source_format(content[index..])
+                next_fixed = nf
+                format_changed = fc
+            }
+            if rpg && (index != bom_skip || fixed_columns) && bytes_has_prefix(content[index..], b"**") {
+                rpg_data = true
+                fixed_columns = false
+            }
+        }
+        if fixed_columns {
+            if index == line_start && current_state == S_BLANK
+                && ((!cobol && rpg_comment_line(content[index..])) || (cobol && cobol_comment_line(content[index..])))
+            {
+                current_state = S_COMMENT
+            }
+            let col = index - line_start
+            if (col < seq_cols || (cobol && (col >= 72 || (col == 6 && current_state != S_COMMENT))))
+                && cur_byte != '\n'
+            {
+                cur_byte = ' '
+            }
+        }
+
+        if opts.classify_content {
+            diag.content_byte_type[index] = state_to_byte_type(current_state)
+        } else if !fixed_columns && index < end_point && is_blank_run_byte(cur_byte) {
+            let next = index + 1
+            while next < end_point && is_blank_run_byte(content[next]) {
+                next += 1
+            }
+            index = next
+            cur_byte = content[index]
+        }
+
+        if !is_ws_byte(cur_byte) {
+            if rpg_data {
+                current_state = S_CODE
+            }
+
+            if opts.cognitive && need_indent && (current_state == S_BLANK || current_state == S_MULTICOMMENT_BLANK) {
+                let m = trie_match(feature.tokens, content[index..])
+                if m.typ != T_SL_COMMENT && m.typ != T_ML_COMMENT {
+                    let indent = index - line_start
+                    while scratch.indent_stack.len() > 0 && indent < scratch.indent_stack[scratch.indent_stack.len() - 1] {
+                        scratch.indent_stack.truncate(scratch.indent_stack.len() - 1)
+                    }
+                    if scratch.indent_stack.len() == 0 || indent > scratch.indent_stack[scratch.indent_stack.len() - 1] {
+                        scratch.indent_stack.push(indent)
+                    }
+                    cognitive_nesting = if scratch.indent_stack.len() > 0 {
+                        (scratch.indent_stack.len() - 1).to_i64()
+                    } else {
+                        0
+                    }
+                    need_indent = false
+                }
+            }
+
+            if current_state == S_CODE {
+                if !rpg_data {
+                    let (ni, ns, nie) = code_state(
+                        mut job,
+                        content,
+                        index,
+                        end_point,
+                        current_state,
+                        mut scratch.end_string,
+                        mut scratch.end_comments,
+                        feature,
+                        stop_mask,
+                        cognitive_nesting,
+                        opts,
+                        mut diag,
+                    )
+                    index = ni
+                    current_state = ns
+                    ignore_escape = nie
+                }
+            } else if current_state == S_STRING {
+                let (ni, ns) = string_state(
+                    content,
+                    index,
+                    end_point,
+                    scratch.end_string.view_of(),
+                    current_state,
+                    ignore_escape,
+                    feature.escape,
+                    feature.doubled_quote,
+                    feature.closer_escapes.view_of(),
+                    mut diag,
+                )
+                index = ni
+                current_state = ns
+            } else if current_state == S_DOC_STRING {
+                let (ni, ns) = doc_string_state(
+                    content,
+                    index,
+                    end_point,
+                    scratch.end_string.view_of(),
+                    current_state,
+                    mut diag,
+                )
+                index = ni
+                current_state = ns
+            } else if current_state == S_MULTICOMMENT || current_state == S_MULTICOMMENT_CODE {
+                let (ni, ns) = comment_state(
+                    content,
+                    index,
+                    end_point,
+                    current_state,
+                    mut scratch.end_comments,
+                    mut scratch.end_string,
+                    feature,
+                    mut diag,
+                )
+                index = ni
+                current_state = ns
+            } else if current_state == S_COMMENT || current_state == S_COMMENT_CODE {
+                if !opts.classify_content {
+                    if index < end_point {
+                        let nl = std.bytes.find_byte(content, index, end_point, '\n')
+                        index = if nl < end_point { nl } else { end_point }
+                    } else {
+                        index = end_point
+                    }
+                }
+            } else {
+                // S_BLANK or S_MULTICOMMENT_BLANK
+                let (ni, ns, nie) = blank_state(
+                    mut job,
+                    content,
+                    index,
+                    end_point,
+                    mut scratch.end_comments,
+                    mut scratch.end_string,
+                    feature,
+                    cognitive_nesting,
+                    opts,
+                    mut diag,
+                )
+                index = ni
+                current_state = ns
+                ignore_escape = nie
+            }
+
+            if index >= total {
+                return (false, false)
+            }
+            if index < 10000 && job.binary {
+                return (false, false)
+            }
+            cur_byte = content[index]
+        }
+
+        if cur_byte == '\n' || index >= end_point {
+            if rpg && fixed_columns && !rpg_data && !opts.no_complexity
+                && current_state != S_COMMENT
+                && fixed_rpg_decision(job.language, content[line_start..(index + 1)])
+            {
+                bump_complexity(mut job, cognitive_nesting, opts, mut diag)
+            }
+            job.lines += 1
+            if cobol && format_changed {
+                fixed_columns = next_fixed
+            }
+            if opts.cognitive || fixed_columns || rpg || cobol {
+                line_start = index + 1
+                need_indent = true
+            }
+            if opts.track_complexity_lines {
+                diag.complexity_line.push(0)
+                if opts.cognitive {
+                    diag.cognitive_line.push(0)
+                }
+            }
+
+            let spliced = if feature.line_splice {
+                ends_with_line_splice(content, index)
+            } else {
+                false
+            }
+
+            if opts.no_large && job.lines >= opts.large_line_count {
+                return (false, true)
+            }
+
+            if current_state == S_CODE
+                || current_state == S_STRING
+                || current_state == S_COMMENT_CODE
+                || current_state == S_MULTICOMMENT_CODE
+            {
+                job.code += 1
+                current_state = if feature.line_splice {
+                    reset_line_state(current_state, spliced, ignore_escape)
+                } else {
+                    reset_state(current_state)
+                }
+                if current_state == S_STRING && scratch.end_string.len() == 1 && scratch.end_string[0] == '\n' {
+                    current_state = S_BLANK
+                }
+            } else if current_state == S_COMMENT
+                || current_state == S_MULTICOMMENT
+                || current_state == S_MULTICOMMENT_BLANK
+            {
+                record_header_comment(mut job, opts)
+                job.comment += 1
+                current_state = if feature.line_splice {
+                    reset_line_state(current_state, spliced, ignore_escape)
+                } else {
+                    reset_state(current_state)
+                }
+            } else if current_state == S_BLANK {
+                job.blank += 1
+            } else if current_state == S_DOC_STRING {
+                record_header_comment(mut job, opts)
+                job.comment += 1
+            }
+
+            if cobol && current_state == S_STRING {
+                current_state = S_BLANK
+            }
+        }
+
+        index += 1
+    }
+
+    (true, false)
+}
+
+/// Shared post-loop finalization (ULOC, MaxMean, generated/minified tags, header-comment subtraction).
+priv fn finalize_count_stats(
+    mut job: FileJob,
+    content: [u8],
+    cfg: Config,
+    completed: bool,
+    large_stopped: bool,
+    mut uloc_out: Vec<u64>,
+    mut diag: CountDiagnostics,
+) -> bool {
+    if !completed {
+        // Exact Go `defer` parity (`workers.go:1413-1418`):
+        // header comments are subtracted on early return UNLESS stopped by NoLarge (`Content = nil`).
+        if cfg.ignore_header_comments && !large_stopped {
+            job.lines -= job.header_comment_count
+            job.comment -= job.header_comment_count
+        }
+        return false
+    }
+
+    if cfg.uloc_mode || cfg.max_mean {
+        let file_uloc = collect_reported_lines_stats(
+            content,
+            job.header_comment_ranges.view_of(),
+            cfg.uloc_mode,
+            cfg.max_mean,
+            mut job.line_length,
+            mut uloc_out,
+        )
+        if cfg.uloc_mode {
+            job.uloc = file_uloc
+        }
+    }
+
+    let is_gen = false
+    if cfg.generated {
+        if is_generated_dir(job.location, cfg.generated_dirs.view_of()) {
+            job.generated = true
+            job.language = "${job.language} (gen)"
+            is_gen = true
+        } else {
+            let head_len = if content.len() < 1000 { content.len() } else { 1000 }
+            let head_low = std.bytes.Bytes.with_capacity(head_len)
+            for i in 0..head_len {
+                head_low.push_byte(ascii_lower_byte(content[i]))
+            }
+            let head_view = head_low.view_of()
+            for marker in cfg.generated_markers {
+                let mlow = ascii_lower_str(marker)
+                let mb: [u8] = mlow
+                if mb.len() > 0 && bytes_contains(head_view, mb) {
+                    job.generated = true
+                    job.language = "${job.language} (gen)"
+                    is_gen = true
+                    break
+                }
+            }
+        }
+    }
+
+    // Minified check runs BEFORE header-comment subtraction (`workers.go:1504-1507`).
+    if !is_gen && cfg.minified && job.lines != 0 {
+        let avg_line_len = content.len() / job.lines.to_u64()
+        if avg_line_len >= cfg.min_gen_line_length {
+            job.minified = true
+            job.language = "${job.language} (min)"
+        }
+    }
+
+    if diag.track_complexity_lines {
+        let keep = job.lines.to_u64()
+        if diag.complexity_line.len() > keep {
+            diag.complexity_line.truncate(keep)
+        }
+        if cfg.cognitive && diag.cognitive_line.len() > keep {
+            diag.cognitive_line.truncate(keep)
+        }
+    }
+
+    if cfg.ignore_header_comments {
+        job.lines -= job.header_comment_count
+        job.comment -= job.header_comment_count
+    }
+
+    true
+}
+
+/// Zero-Trie fast-path counting entry point for UTF-8 content (skips `LanguageFeature` compilation).
+priv fn count_stats_fast_no_feature(
+    mut job: FileJob,
+    content: [u8],
+    cfg: Config,
+    mut uloc_out: Vec<u64>,
+) -> bool {
+    if job.bytes == 0 && content.len() > 0 {
+        job.bytes = content.len().to_i64()
+    }
+    job.header_comment_count = 0
+    job.header_comment_ranges.clear()
+    job.lines = 0
+    job.code = 0
+    job.comment = 0
+    job.blank = 0
+    job.complexity = 0
+    job.cognitive = 0
+    job.binary = false
+    job.minified = false
+    job.generated = false
+    job.uloc = 0
+    job.line_length.clear()
+
+    if content.len() == 0 {
+        if cfg.generated && is_generated_dir(job.location, cfg.generated_dirs.view_of()) {
+            job.generated = true
+            job.language = "${job.language} (gen)"
+        }
+        return true
+    }
+
+    let end_point = content.len() - 1
+    let bom_skip = utf8_bom_skip(content)
+    let completed = match try_run_fast_counter(mut job, content, bom_skip, end_point, cfg, !cfg.no_duplicates) {
+        .Some(done) => done,
+        .None => true,
+    }
+    let diag = empty_diagnostics()
+    finalize_count_stats(mut job, content, cfg, completed, false, mut uloc_out, mut diag)
+}
+
+priv fn count_stats_on_utf8(
+    mut job: FileJob,
+    content: [u8],
+    feature: LanguageFeature,
+    cfg: Config,
+    custom_overridden: bool,
+    mut uloc_out: Vec<u64>,
+    mut scratch: CountScratch,
+    mut diag: CountDiagnostics,
+) -> bool {
+    job.header_comment_count = 0
+    job.header_comment_ranges.clear()
+    job.lines = 0
+    job.code = 0
+    job.comment = 0
+    job.blank = 0
+    job.complexity = 0
+    job.cognitive = 0
+    job.binary = false
+    job.minified = false
+    job.generated = false
+    job.uloc = 0
+    job.line_length.clear()
+
+    if content.len() == 0 {
+        if cfg.generated && is_generated_dir(job.location, cfg.generated_dirs.view_of()) {
+            job.generated = true
+            job.language = "${job.language} (gen)"
+        }
+        return true
+    }
+
+    let end_point = content.len() - 1
+    let bom_skip = utf8_bom_skip(content)
+
+    if diag.track_complexity_lines {
+        diag.complexity_line.clear()
+        diag.complexity_line.push(0)
+        diag.cognitive_line.clear()
+        if cfg.cognitive {
+            diag.cognitive_line.push(0)
+        }
+    }
+    if diag.classify_content {
+        diag.content_byte_type = Vec.zeroed_u8(content.len())
+    }
+
+    let fast_ok = fast_counter_eligible(cfg, custom_overridden, diag)
+    let divergences_ok = fast_ok && !cfg.no_duplicates
+
+    let completed = true
+    let large_stopped = false
+    if fast_ok {
+        if try_run_fast_counter(mut job, content, bom_skip, end_point, cfg, !cfg.no_duplicates) is .Some(done) {
+            completed = done
+            return finalize_count_stats(mut job, content, cfg, completed, false, mut uloc_out, mut diag)
+        }
+    }
+
+    let no_tokens_ok = !cfg.generic_counter_only
+        && !cfg.cognitive
+        && !cfg.trace
+        && !cfg.no_large
+        && !diag.classify_content
+        && !diag.track_complexity_lines
+
+    if no_tokens_ok && job.language != "IBM i DDS" && no_tokens_at_all(feature) {
+        completed = count_loop_no_tokens(mut job, content, bom_skip, end_point, cfg.disable_check_binary)
+    } else {
+        let opts = LoopOpts {
+            cognitive: cfg.cognitive,
+            no_complexity: cfg.no_complexity,
+            no_large: cfg.no_large,
+            large_line_count: cfg.large_line_count,
+            disable_check_binary: cfg.disable_check_binary,
+            ignore_header_comments: cfg.ignore_header_comments,
+            uloc_or_max_mean: cfg.uloc_mode || cfg.max_mean,
+            custom_overridden,
+            ecma_regex_hook: divergences_ok
+                && (job.language == "JavaScript" || job.language == "TypeScript"),
+            rust_char_hook: divergences_ok && job.language == "Rust",
+            bom_skip,
+            classify_content: diag.classify_content,
+            track_complexity_lines: diag.track_complexity_lines,
+        }
+        let (done, stopped_large) = count_loop_generic(
+            mut job,
+            content,
+            feature,
+            bom_skip,
+            end_point,
+            opts,
+            mut scratch,
+            mut diag,
+        )
+        completed = done
+        large_stopped = stopped_large
+    }
+
+    finalize_count_stats(mut job, content, cfg, completed, large_stopped, mut uloc_out, mut diag)
+}
+
+/// Pure counting entry point reusing caller-owned `CountScratch` (zero per-file scratch allocs).
+priv fn count_stats_with_scratch(
+    mut job: FileJob,
+    content: [u8],
+    feature: LanguageFeature,
+    cfg: Config,
+    custom_overridden: bool,
+    mut uloc_out: Vec<u64>,
+    mut scratch: CountScratch,
+) -> bool {
+    let diag = empty_diagnostics()
+    if job.bytes == 0 && content.len() > 0 {
+        job.bytes = content.len().to_i64()
+    }
+    if has_utf16_bom(content) {
+        let decoded = std.bytes.Bytes.new()
+        if decode_utf16_bom_into(content, mut decoded) {
+            return count_stats_on_utf8(
+                mut job,
+                decoded.view_of(),
+                feature,
+                cfg,
+                custom_overridden,
+                mut uloc_out,
+                mut scratch,
+                mut diag,
+            )
+        }
+    }
+    count_stats_on_utf8(
+        mut job,
+        content,
+        feature,
+        cfg,
+        custom_overridden,
+        mut uloc_out,
+        mut scratch,
+        mut diag,
+    )
+}
+
+/// Pure diagnostic counting entry point (populates `CountDiagnostics` when requested).
+priv fn count_stats_with_diagnostics(
+    mut job: FileJob,
+    content: [u8],
+    feature: LanguageFeature,
+    cfg: Config,
+    custom_overridden: bool,
+    mut uloc_out: Vec<u64>,
+    mut diag: CountDiagnostics,
+) -> bool {
+    let scratch = make_count_scratch()
+    if job.bytes == 0 && content.len() > 0 {
+        job.bytes = content.len().to_i64()
+    }
+    if has_utf16_bom(content) {
+        let decoded = std.bytes.Bytes.new()
+        if decode_utf16_bom_into(content, mut decoded) {
+            return count_stats_on_utf8(
+                mut job,
+                decoded.view_of(),
+                feature,
+                cfg,
+                custom_overridden,
+                mut uloc_out,
+                mut scratch,
+                mut diag,
+            )
+        }
+    }
+    count_stats_on_utf8(
+        mut job,
+        content,
+        feature,
+        cfg,
+        custom_overridden,
+        mut uloc_out,
+        mut scratch,
+        mut diag,
+    )
+}
+
+/// Primary effect-pure counting entry point (`ref/scc/processor/workers.go:CountStats`).
+/// Transparently decodes UTF-16 BOM while preserving on-disk `job.bytes`, skips UTF-8 BOM,
+/// runs no-tokens fast path or generic FSM with JS/TS/Rust/COBOL/RPG/IBMi hooks, and computes
+/// ULOC line hashes (appended to `uloc_out`), `MaxMean` line lengths, and generated/minified tags.
+/// Returns `true` if counting completed normally, `false` if halted early (binary or `--no-large`).
+priv fn count_stats(
+    mut job: FileJob,
+    content: [u8],
+    feature: LanguageFeature,
+    cfg: Config,
+    custom_overridden: bool,
+    mut uloc_out: Vec<u64>,
+) -> bool {
+    let diag = empty_diagnostics()
+    count_stats_with_diagnostics(mut job, content, feature, cfg, custom_overridden, mut uloc_out, mut diag)
+}
+
+/// Exact port of `PrintCounters` (`ref/scc/processor/counters_shared.go:1053-1069`) for `--list-counters`.
+pub fn format_counters_list(reg: LanguageRegistry) -> str {
+    let all_counters: [str; 18] = [
+        "Assembly",
+        "C",
+        "C Header",
+        "C#",
+        "C++",
+        "C++ Header",
+        "Go",
+        "Java",
+        "JavaScript",
+        "Kotlin",
+        "LLVM IR",
+        "PHP",
+        "Python",
+        "Ruby",
+        "Rust",
+        "Scala",
+        "Swift",
+        "TypeScript",
+    ]
+    let active: Vec<str> = []
+    for name in all_counters {
+        if !is_custom_overridden(reg, name) {
+            active.push(name.clone())
+        }
+    }
+    // Count total languages in registry (built-ins + non-overriding custom/overrides).
+    let total_langs = builtin_language_count()
+    reg.overrides.for_each { name, _ =>
+        if builtin_language_index(name) is .None {
+            total_langs += 1
+        }
+    }
+
+    let out = std.bytes.Bytes.with_capacity(512)
+    out.push_u64(active.len())
+    out.push_str(" of ")
+    out.push_u64(total_langs)
+    out.push_str(" languages have a scanner written for them, used by default and turned off with --no-per-language-counters:\n\n")
+    for name in active {
+        out.push_str("  ")
+        out.push_str(name)
+        out.push_byte('\n')
+    }
+    out.push_str("\nEvery other language is counted by the generic loop, which is also what\nthese are held to: a counter that disagrees with it is a bug in the counter.\n")
+    std.text.from_utf8_lossy(out.view_of())
+}

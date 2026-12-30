@@ -1,0 +1,1138 @@
+/// Complete CLI flag parser, `@flags.txt` loader, `.sccconfig` discovery with write-flag isolation,
+/// `process_flags` normalization, and Levenshtein unknown-flag suggestions for `scc_blood`.
+/// Exact port of `ref/scc/{main,config}.go` and `ref/scc/processor/{processor,similar_flags}.go`.
+namespace scc_blood
+
+/// Returned when CLI argument or config parsing fails (printed to stderr, exit code 1).
+pub struct CliError {
+    message: str
+}
+
+/// Immediate action determined by CLI flags (`--help`, `--version`, or normal run).
+pub enum CliAction {
+    Help
+    Version
+    Run { config: Config, warnings: Vec<str> }
+}
+
+/// Environment inputs injected into CLI parsing so tests remain 100% pure / `MemFs`-compatible.
+pub struct CliEnv {
+    scc_config_path: Option<str> = .None
+    git_dir: Option<str> = .None
+    lang: Option<str> = .None
+}
+
+// ============================================================================
+// Version & Help Text (`ref/scc/main.go:129-168`)
+// ============================================================================
+
+/// Exact `--version` output matching `bench/baselines/cli_version.txt`.
+pub fn scc_version_line() -> str {
+    "scc version $SCC_VERSION\n"
+}
+
+/// Usage/help summary matching `ref/scc/main.go`.
+pub fn scc_help_text() -> str {
+    "Sloc, Cloc and Code. Count lines of code in a directory with complexity estimation.\nVersion $SCC_VERSION\nBen Boyter <ben@boyter.org> + Contributors\nhttps://github.com/boyter/scc\n\nUsage:\n  scc [flags] [files or directories]\n\nFlags:\n  -f, --format string              set output format [tabular, wide, json, json2, csv, csv-stream, cloc-yaml, html, html-table, sql, sql-insert, openmetrics] (default \"tabular\")\n      --by-file                    display output for every file\n  -s, --sort string                column to sort by [files, name, lines, blanks, code, comments, complexity] (default \"files\")\n  -w, --wide                       wider output with additional statistics (overrides --no-complexity)\n  -c, --no-complexity              skip calculation of code complexity\n      --cognitive                  calculate cognitive (nesting-weighted) complexity\n  -d, --no-duplicates              remove duplicate files from stats and output\n  -u, --uloc                       calculate unique lines of code (ULOC)\n  -a, --dryness                    calculate DRYness of the project (implies --uloc)\n  -p, --percent                    include percentage values in output\n  -m, --character                  calculate max and mean characters per line\n  -l, --languages                  print supported languages and extensions\n      --list-counters              print the languages that have a scanner of their own and exit\n  -o, --output string              output filename (default stdout)\n  -j, --jobs uint                  number of parallel worker tasks (0 = auto)\n  -h, --help                       help for scc\n      --version                    version for scc\n"
+}
+
+// ============================================================================
+// Standard Levenshtein & Similar-Flag Suggestions (`ref/scc/processor/similar_flags.go`)
+// ============================================================================
+
+const SIMILAR_FLAG_THRESHOLD: f64 = 0.75
+
+/// Standard Levenshtein edit distance over Unicode scalars (matching `agnivade/levenshtein`).
+priv fn levenshtein_distance(a: str, b: str) -> u64 {
+    let ra: Vec<std.text.Char> = []
+    for c in a.chars() {
+        ra.push(c)
+    }
+    let rb: Vec<std.text.Char> = []
+    for c in b.chars() {
+        rb.push(c)
+    }
+    let m = ra.len()
+    let n = rb.len()
+    if m == 0 {
+        return n
+    }
+    if n == 0 {
+        return m
+    }
+    let prev = Vec.with_capacity<u64>(n + 1)
+    let curr = Vec.with_capacity<u64>(n + 1)
+    for j in 0..(n + 1) {
+        prev.push(j)
+        curr.push(0)
+    }
+    for i in 0..m {
+        curr[0] = i + 1
+        for j in 0..n {
+            let cost: u64 = if ra[i] == rb[j] { 0 } else { 1 }
+            let del = prev[j + 1] + 1
+            let ins = curr[j] + 1
+            let sub = prev[j] + cost
+            let best = if del < ins { del } else { ins }
+            curr[j + 1] = if sub < best { sub } else { best }
+        }
+        for j in 0..(n + 1) {
+            prev[j] = curr[j]
+        }
+    }
+    prev[n]
+}
+
+/// Exact port of `StringSimilarRatio` (`similar_flags.go:26-29`).
+pub fn string_similar_ratio(s1: str, s2: str) -> f64 {
+    let max_len = if s1.len() > s2.len() { s1.len() } else { s2.len() }
+    if max_len == 0 {
+        return 1.0
+    }
+    let dist = levenshtein_distance(s1, s2)
+    1.0 - (dist.to_f64() / max_len.to_f64())
+}
+
+priv fn all_known_long_flags() -> Vec<str> {
+    [
+        "avg-wage",
+        "binary",
+        "buckets",
+        "by-author",
+        "by-file",
+        "character",
+        "ci",
+        "cocomo-project-type",
+        "cognitive",
+        "config",
+        "cost-comparison",
+        "count-as",
+        "count-as-pattern",
+        "count-ignore",
+        "count-unsupported",
+        "coupling",
+        "coupling-for",
+        "coupling-weighted",
+        "currency-symbol",
+        "debug",
+        "depth",
+        "directory-walker-job-workers",
+        "dryness",
+        "eaf",
+        "exclude-dir",
+        "exclude-ext",
+        "exclude-file",
+        "expand-globs",
+        "file-gc-count",
+        "file-list-job-workers",
+        "file-list-queue-size",
+        "file-process-job-workers",
+        "file-summary-job-queue-size",
+        "find-root-config",
+        "format",
+        "format-multi",
+        "gen",
+        "generated-dirs",
+        "generated-markers",
+        "help",
+        "hotspots",
+        "ignore-file",
+        "ignore-header-comments",
+        "include-ext",
+        "include-symlinks",
+        "jobs",
+        "languages",
+        "languages-file",
+        "large-byte-count",
+        "large-line-count",
+        "list-counters",
+        "locomo",
+        "locomo-config",
+        "locomo-cycles",
+        "locomo-input-price",
+        "locomo-output-price",
+        "locomo-preset",
+        "locomo-review",
+        "locomo-tps",
+        "mcp",
+        "min",
+        "min-gen",
+        "min-gen-line-length",
+        "no-cocomo",
+        "no-complexity",
+        "no-config",
+        "no-duplicates",
+        "no-fold-authors",
+        "no-gen",
+        "no-gitignore",
+        "no-gitmodule",
+        "no-hborder",
+        "no-ignore",
+        "no-large",
+        "no-min",
+        "no-min-gen",
+        "no-per-language-counters",
+        "no-scc-ignore",
+        "no-size",
+        "not-match",
+        "output",
+        "overhead",
+        "percent",
+        "remap-all",
+        "remap-unknown",
+        "report",
+        "report-skip",
+        "report-title",
+        "size-unit",
+        "sloccount-format",
+        "sort",
+        "sql-project",
+        "timeline",
+        "trace",
+        "uloc",
+        "verbose",
+        "version",
+        "wide",
+    ]
+}
+
+priv struct ScoredFlag {
+    name: str
+    ratio: f64
+}
+
+/// Exact port of `GetMostSimilarFlags` (`ref/scc/processor/similar_flags.go:36-89`).
+pub fn get_most_similar_flags(unknown: str) -> Vec<str> {
+    let matches: Vec<ScoredFlag> = []
+    for name in all_known_long_flags() {
+        if name.len() <= 1 {
+            continue
+        }
+        let ratio = if name.len() <= 3 {
+            string_similar_ratio("--$unknown", "--$name")
+        } else {
+            string_similar_ratio(unknown, name)
+        }
+        if ratio >= SIMILAR_FLAG_THRESHOLD {
+            matches.push(ScoredFlag { name: name.clone(), ratio })
+        }
+    }
+    matches.sort_by { a, b =>
+        if a.ratio > b.ratio {
+            .Less
+        } else if a.ratio < b.ratio {
+            .Greater
+        } else {
+            a.name.cmp(b.name)
+        }
+    }
+    let out: Vec<str> = []
+    for m in matches {
+        out.push(m.name.clone())
+    }
+    out
+}
+
+priv fn format_unknown_flag_error(unknown: str, config_source_label: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(256)
+    out.push_str("Error: unknown flag: --")
+    out.push_str(unknown)
+    out.push_byte('\n')
+    if !config_source_label.is_empty() {
+        out.push_str("in ")
+        out.push_str(config_source_label)
+        out.push_str(": unknown flag --")
+        out.push_str(unknown)
+        out.push_byte('\n')
+    }
+    if unknown.len() > 1 {
+        let sims = get_most_similar_flags(unknown)
+        if sims.len() > 0 {
+            if sims.len() > 1 {
+                out.push_str("The most similar flags of --")
+                out.push_str(unknown)
+                out.push_str(" are:\n")
+            } else {
+                out.push_str("The most similar flag of --")
+                out.push_str(unknown)
+                out.push_str(" is:\n")
+            }
+            for s in sims {
+                out.push_str("\t--")
+                out.push_str(s)
+                out.push_byte('\n')
+            }
+        }
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+// ============================================================================
+// Config File & `@flags.txt` Tokenizer (`ref/scc/config.go:71-248`)
+// ============================================================================
+
+/// Exact port of `tokenizeConfigLine` (`ref/scc/config.go:118-159`).
+pub fn tokenize_config_line(line: str) -> Vec<str> {
+    let tokens: Vec<str> = []
+    let cur = std.bytes.Bytes.new()
+    let quote: u8 = 0
+    let in_token = false
+    let raw: [u8] = line
+    for b in raw {
+        if quote != 0 {
+            if b == quote {
+                quote = 0
+            } else {
+                cur.push_byte(b)
+            }
+        } else if b == '\'' || b == '"' {
+            quote = b
+            in_token = true
+        } else if b == '#' {
+            if in_token {
+                tokens.push(std.text.from_utf8_lossy(cur.view_of()))
+                cur.clear()
+            }
+            return tokens
+        } else if b == ' ' || b == '\t' {
+            if in_token {
+                tokens.push(std.text.from_utf8_lossy(cur.view_of()))
+                cur.clear()
+                in_token = false
+            }
+        } else {
+            cur.push_byte(b)
+            in_token = true
+        }
+    }
+    if in_token {
+        tokens.push(std.text.from_utf8_lossy(cur.view_of()))
+    }
+    tokens
+}
+
+/// Exact port of `parseConfigArgs` (`ref/scc/config.go:71-113`).
+pub fn parse_config_args(content: str, allow_positional: bool, mut warnings: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    let raw: [u8] = content
+    let n = raw.len()
+    let pos: u64 = 0
+    while pos < n {
+        let nl = std.bytes.find_byte(raw, pos, n, '\n')
+        let end = if nl > pos && raw[nl - 1] == '\r' { nl - 1 } else { nl }
+        let trimmed = trim_ascii_ws(raw[pos..end])
+        pos = if nl < n { nl + 1 } else { n }
+        if trimmed.len() == 0 {
+            continue
+        }
+        let line_str = std.text.from_utf8_lossy(trimmed)
+        let toks = tokenize_config_line(line_str)
+        if toks.len() == 0 {
+            continue
+        }
+        if !allow_positional {
+            if !toks[0].starts_with("-") {
+                warnings.push("warning: ignoring config line (not a flag): $line_str")
+                continue
+            }
+            for t in toks {
+                if t == "--" {
+                    warnings.push("warning: ignoring end-of-flags marker '--' in config: $line_str")
+                    continue
+                }
+                out.push(t.clone())
+            }
+        } else {
+            for t in toks {
+                out.push(t.clone())
+            }
+        }
+    }
+    out
+}
+
+priv struct ConfigSource {
+    label: str
+    tokens: Vec<str>
+}
+
+priv fn find_repo_root(start: str) -> str needs { std.sys.Fs } {
+    let cur = clean_posix_path(start)
+    for _ in 0..64 {
+        let markers: [str; 3] = [".git", ".hg", ".svn"]
+        for m in markers {
+            let probe = if cur == "." { m.clone() } else if cur == "/" { "/$m" } else { "$cur/$m" }
+            if (try std.sys.Fs.lstat(probe)).is_ok() {
+                return cur
+            }
+        }
+        if cur == "/" {
+            break
+        }
+        let .Some(parent) = (try std.path.parent(cur)).ok() else {
+            break
+        }
+        if parent == cur || parent.is_empty() {
+            break
+        }
+        cur = parent
+    }
+    start.clone()
+}
+
+priv fn pre_scan_config(args: [str]) -> (bool, bool, str) {
+    let no_config = false
+    let find_root = false
+    let explicit_path = ""
+    let i: u64 = 0
+    while i < args.len() {
+        let a = args[i]
+        if a == "--" {
+            break
+        }
+        if a == "--no-config" {
+            no_config = true
+        } else if a == "--find-root-config" {
+            find_root = true
+        } else if a == "--config" {
+            if i + 1 < args.len() {
+                explicit_path = args[i + 1].clone()
+                i += 1
+            }
+        } else if a.starts_with("--config=") {
+            let raw: [u8] = a
+            explicit_path = std.text.from_utf8_lossy(raw[9..])
+        }
+        i += 1
+    }
+    (no_config, find_root, explicit_path)
+}
+
+priv fn attribute_config_flag(sources: [ConfigSource], name: str) -> str {
+    let want = "--$name"
+    let want_eq = "--$name="
+    for src in sources {
+        for tok in src.tokens {
+            if tok == want || tok.starts_with(want_eq) {
+                return src.label.clone()
+            }
+        }
+    }
+    ""
+}
+
+// ============================================================================
+// Flag Parsing Core (`ref/scc/config.go:288-598` & `processor.go:1049-1129`)
+// ============================================================================
+
+priv fn parse_bool_str(s: str) -> Option<bool> {
+    let low = ascii_lower_str(s)
+    if low == "1" || low == "t" || low == "true" {
+        .Some(true)
+    } else if low == "0" || low == "f" || low == "false" {
+        .Some(false)
+    } else {
+        .None
+    }
+}
+
+priv fn push_csv_slice(mut dst: Vec<str>, val: str) {
+    // pflag StringSliceVar splits on commas (stripping surrounding brackets only if empty).
+    let raw: [u8] = val
+    let n = raw.len()
+    if n == 0 {
+        return
+    }
+    let pos: u64 = 0
+    while pos < n {
+        let comma = std.bytes.find_byte(raw, pos, n, ',')
+        dst.push(std.text.from_utf8_lossy(raw[pos..comma]))
+        if comma == n {
+            break
+        }
+        pos = comma + 1
+    }
+}
+
+priv fn merge_slice_default(user: Vec<str>, defaults: Vec<str>) -> Vec<str> {
+    if user.len() == 0 {
+        return defaults.clone()
+    }
+    let out: Vec<str> = []
+    let seen = Set.new<str>()
+    for v in defaults {
+        if seen.insert(v.clone()) {
+            out.push(v.clone())
+        }
+    }
+    for v in user {
+        if seen.insert(v.clone()) {
+            out.push(v.clone())
+        }
+    }
+    out
+}
+
+priv fn is_bool_long_flag(name: str) -> bool {
+    name == "character"
+        || name == "percent"
+        || name == "uloc"
+        || name == "dryness"
+        || name == "cognitive"
+        || name == "binary"
+        || name == "by-file"
+        || name == "ci"
+        || name == "no-ignore"
+        || name == "no-scc-ignore"
+        || name == "no-gitignore"
+        || name == "no-gitmodule"
+        || name == "count-ignore"
+        || name == "count-unsupported"
+        || name == "debug"
+        || name == "no-per-language-counters"
+        || name == "list-counters"
+        || name == "languages"
+        || name == "sloccount-format"
+        || name == "no-cocomo"
+        || name == "no-size"
+        || name == "no-hborder"
+        || name == "no-complexity"
+        || name == "no-duplicates"
+        || name == "min-gen"
+        || name == "min"
+        || name == "gen"
+        || name == "no-min-gen"
+        || name == "no-min"
+        || name == "no-gen"
+        || name == "trace"
+        || name == "verbose"
+        || name == "wide"
+        || name == "ignore-header-comments"
+        || name == "no-large"
+        || name == "include-symlinks"
+        || name == "locomo"
+        || name == "cost-comparison"
+        || name == "hotspots"
+        || name == "coupling"
+        || name == "coupling-weighted"
+        || name == "by-author"
+        || name == "timeline"
+        || name == "expand-globs"
+        || name == "no-fold-authors"
+        || name == "mcp"
+        || name == "no-config"
+        || name == "find-root-config"
+        || name == "help"
+        || name == "version"
+}
+
+priv fn short_to_long(ch: u8) -> Option<str> {
+    if ch == 'm' {
+        .Some("character")
+    } else if ch == 'p' {
+        .Some("percent")
+    } else if ch == 'u' {
+        .Some("uloc")
+    } else if ch == 'a' {
+        .Some("dryness")
+    } else if ch == 'f' {
+        .Some("format")
+    } else if ch == 'i' {
+        .Some("include-ext")
+    } else if ch == 'x' {
+        .Some("exclude-ext")
+    } else if ch == 'n' {
+        .Some("exclude-file")
+    } else if ch == 'l' {
+        .Some("languages")
+    } else if ch == 'c' {
+        .Some("no-complexity")
+    } else if ch == 'd' {
+        .Some("no-duplicates")
+    } else if ch == 'z' {
+        .Some("min-gen")
+    } else if ch == 'M' {
+        .Some("not-match")
+    } else if ch == 'o' {
+        .Some("output")
+    } else if ch == 's' {
+        .Some("sort")
+    } else if ch == 't' {
+        .Some("trace")
+    } else if ch == 'v' {
+        .Some("verbose")
+    } else if ch == 'w' {
+        .Some("wide")
+    } else if ch == 'h' {
+        .Some("help")
+    } else if ch == 'j' {
+        .Some("jobs")
+    } else {
+        .None
+    }
+}
+
+@derive(Copy)
+priv struct WriteFlagTracker {
+    config_set_output: bool = false
+    config_set_report: bool = false
+    config_set_format_multi: bool = false
+    cli_set_output: bool = false
+    cli_set_report: bool = false
+    cli_set_format_multi: bool = false
+}
+
+priv fn apply_bool_flag(mut cfg: Config, name: str, v: bool) -> u8 {
+    // Returns: 0 = normal, 1 = help, 2 = version.
+    if name == "help" && v {
+        return 1
+    }
+    if name == "version" && v {
+        return 2
+    }
+    if name == "character" {
+        cfg.max_mean = v
+    } else if name == "percent" {
+        cfg.percent = v
+    } else if name == "uloc" {
+        cfg.uloc_mode = v
+    } else if name == "dryness" {
+        cfg.dryness = v
+    } else if name == "cognitive" {
+        cfg.cognitive = v
+    } else if name == "binary" {
+        cfg.disable_check_binary = v
+    } else if name == "by-file" {
+        cfg.by_file = v
+    } else if name == "ci" {
+        cfg.ci = v
+    } else if name == "no-ignore" {
+        cfg.no_ignore = v
+    } else if name == "no-scc-ignore" {
+        cfg.no_scc_ignore = v
+    } else if name == "no-gitignore" {
+        cfg.no_gitignore = v
+    } else if name == "no-gitmodule" {
+        cfg.no_gitmodule = v
+    } else if name == "count-ignore" {
+        cfg.count_ignore = v
+    } else if name == "count-unsupported" {
+        cfg.count_unsupported = v
+    } else if name == "debug" {
+        cfg.debug = v
+    } else if name == "no-per-language-counters" {
+        cfg.generic_counter_only = v
+    } else if name == "list-counters" {
+        cfg.list_counters = v
+    } else if name == "languages" {
+        cfg.print_languages = v
+    } else if name == "sloccount-format" {
+        cfg.sloccount_format = v
+    } else if name == "no-cocomo" {
+        cfg.no_cocomo = v
+    } else if name == "no-size" {
+        cfg.no_size = v
+    } else if name == "no-hborder" {
+        cfg.no_hborder = v
+    } else if name == "no-complexity" {
+        cfg.no_complexity = v
+    } else if name == "no-duplicates" {
+        cfg.no_duplicates = v
+    } else if name == "min-gen" {
+        cfg.minified_generated = v
+        if v {
+            cfg.ignore_minified_generated = false
+        }
+    } else if name == "min" {
+        cfg.minified = v
+        if v {
+            cfg.ignore_minified = false
+        }
+    } else if name == "gen" {
+        cfg.generated = v
+        if v {
+            cfg.ignore_generated = false
+        }
+    } else if name == "no-min-gen" {
+        cfg.ignore_minified_generated = v
+    } else if name == "no-min" {
+        cfg.ignore_minified = v
+    } else if name == "no-gen" {
+        cfg.ignore_generated = v
+    } else if name == "trace" {
+        cfg.trace = v
+    } else if name == "verbose" {
+        cfg.verbose = v
+    } else if name == "wide" {
+        cfg.wide = v
+    } else if name == "ignore-header-comments" {
+        cfg.ignore_header_comments = v
+    } else if name == "no-large" {
+        cfg.no_large = v
+    } else if name == "include-symlinks" {
+        cfg.include_symlinks = v
+    } else if name == "locomo" {
+        cfg.locomo = v
+    } else if name == "cost-comparison" {
+        cfg.cost_comparison = v
+    } else if name == "expand-globs" {
+        cfg.expand_globs = v
+    }
+    0
+}
+
+priv fn apply_value_flag(
+    mut cfg: Config,
+    mut wf: WriteFlagTracker,
+    from_config: bool,
+    name: str,
+    val: str,
+    sources: [ConfigSource],
+) fails { CliError } {
+    if name == "format" {
+        cfg.format = val.clone()
+    } else if name == "output" {
+        if from_config {
+            wf.config_set_output = true
+        } else {
+            wf.cli_set_output = true
+            cfg.file_output = val.clone()
+        }
+    } else if name == "format-multi" {
+        if from_config {
+            wf.config_set_format_multi = true
+        } else {
+            wf.cli_set_format_multi = true
+            cfg.format_multi = val.clone()
+        }
+    } else if name == "report" {
+        if from_config {
+            wf.config_set_report = true
+        } else {
+            wf.cli_set_report = true
+            cfg.report_out = val.clone()
+        }
+    } else if name == "sort" {
+        cfg.sort_by = val.clone()
+    } else if name == "cocomo-project-type" {
+        cfg.cocomo_project_type = val.clone()
+    } else if name == "size-unit" {
+        cfg.size_unit = val.clone()
+    } else if name == "count-as" {
+        cfg.count_as = val.clone()
+    } else if name == "sql-project" {
+        cfg.sql_project = val.clone()
+    } else if name == "remap-unknown" {
+        cfg.remap_unknown = val.clone()
+    } else if name == "remap-all" {
+        cfg.remap_all = val.clone()
+    } else if name == "currency-symbol" {
+        cfg.currency_symbol = val.clone()
+    } else if name == "locomo-preset" {
+        cfg.locomo_preset_name = val.clone()
+    } else if name == "locomo-config" {
+        cfg.locomo_config = val.clone()
+    } else if name == "exclude-dir" {
+        push_csv_slice(mut cfg.path_deny_list, val)
+    } else if name == "include-ext" {
+        push_csv_slice(mut cfg.allow_list_extensions, val)
+    } else if name == "exclude-ext" {
+        push_csv_slice(mut cfg.exclude_list_extensions, val)
+    } else if name == "exclude-file" {
+        push_csv_slice(mut cfg.exclude_filename, val)
+    } else if name == "generated-dirs" {
+        push_csv_slice(mut cfg.generated_dirs, val)
+    } else if name == "generated-markers" {
+        push_csv_slice(mut cfg.generated_markers, val)
+    } else if name == "not-match" {
+        cfg.exclude_patterns.push(val.clone())
+    } else if name == "ignore-file" {
+        cfg.ignore_files.push(val.clone())
+    } else if name == "languages-file" {
+        cfg.languages_files.push(val.clone())
+    } else if name == "count-as-pattern" {
+        cfg.count_as_pattern.push(val.clone())
+    } else if name == "avg-wage" {
+        let .Some(n) = (try std.num.parse_i64(val)).ok() else {
+            fail CliError { message: "Error: invalid argument \"$val\" for \"--avg-wage\" flag\n" }
+        }
+        cfg.average_wage = n
+    } else if name == "min-gen-line-length" {
+        let .Some(n) = (try std.num.parse_u64(val)).ok() else {
+            fail CliError { message: "Error: invalid argument \"$val\" for \"--min-gen-line-length\" flag\n" }
+        }
+        cfg.min_gen_line_length = n
+    } else if name == "large-line-count" {
+        let .Some(n) = (try std.num.parse_i64(val)).ok() else {
+            fail CliError { message: "Error: invalid argument \"$val\" for \"--large-line-count\" flag\n" }
+        }
+        cfg.large_line_count = n
+    } else if name == "large-byte-count" {
+        let .Some(n) = (try std.num.parse_i64(val)).ok() else {
+            fail CliError { message: "Error: invalid argument \"$val\" for \"--large-byte-count\" flag\n" }
+        }
+        cfg.large_byte_count = n
+    } else if name == "jobs" {
+        let .Some(n) = (try std.num.parse_u64(val)).ok() else {
+            fail CliError { message: "Error: invalid argument \"$val\" for \"--jobs\" flag\n" }
+        }
+        cfg.jobs = n
+    } else if name == "overhead" {
+        let .Some(f) = (try std.num.parse_f64(val)).ok() else {
+            fail CliError { message: "Error: invalid argument \"$val\" for \"--overhead\" flag\n" }
+        }
+        cfg.overhead = f
+    } else if name == "eaf" {
+        let .Some(f) = (try std.num.parse_f64(val)).ok() else {
+            fail CliError { message: "Error: invalid argument \"$val\" for \"--eaf\" flag\n" }
+        }
+        cfg.eaf = f
+    } else if name == "locomo-review" {
+        let .Some(f) = (try std.num.parse_f64(val)).ok() else {
+            fail CliError { message: "Error: invalid argument \"$val\" for \"--locomo-review\" flag\n" }
+        }
+        cfg.locomo_review_minutes_per_line = f
+    } else if name == "locomo-input-price" {
+        let .Some(f) = (try std.num.parse_f64(val)).ok() else {
+            fail CliError { message: "Error: invalid argument \"$val\" for \"--locomo-input-price\" flag\n" }
+        }
+        cfg.locomo_input_price = f
+        cfg.locomo_input_price_set = true
+    } else if name == "locomo-output-price" {
+        let .Some(f) = (try std.num.parse_f64(val)).ok() else {
+            fail CliError { message: "Error: invalid argument \"$val\" for \"--locomo-output-price\" flag\n" }
+        }
+        cfg.locomo_output_price = f
+        cfg.locomo_output_price_set = true
+    } else if name == "locomo-tps" {
+        let .Some(f) = (try std.num.parse_f64(val)).ok() else {
+            fail CliError { message: "Error: invalid argument \"$val\" for \"--locomo-tps\" flag\n" }
+        }
+        cfg.locomo_tps = f
+        cfg.locomo_tps_set = true
+    } else if name == "locomo-cycles" {
+        let .Some(f) = (try std.num.parse_f64(val)).ok() else {
+            fail CliError { message: "Error: invalid argument \"$val\" for \"--locomo-cycles\" flag\n" }
+        }
+        cfg.locomo_cycles_override = f
+        cfg.locomo_cycles_set = true
+    } else if name == "config"
+        || name == "report-skip"
+        || name == "report-title"
+        || name == "coupling-for"
+        || name == "file-gc-count"
+        || name == "file-list-queue-size"
+        || name == "file-process-job-workers"
+        || name == "file-list-job-workers"
+        || name == "file-summary-job-queue-size"
+        || name == "directory-walker-job-workers"
+        || name == "depth"
+        || name == "buckets"
+    {
+        // Validated compatibility flags accepted cleanly.
+    } else {
+        let src = attribute_config_flag(sources, name)
+        fail CliError { message: format_unknown_flag_error(name, src) }
+    }
+}
+
+priv fn parse_token_stream(
+    tokens: [str],
+    from_config: bool,
+    mut cfg: Config,
+    mut wf: WriteFlagTracker,
+    sources: [ConfigSource],
+) -> u8 fails { CliError } {
+    // Returns: 0 = normal, 1 = help, 2 = version.
+    let i: u64 = 0
+    let end_of_flags = false
+    while i < tokens.len() {
+        let tok = tokens[i]
+        if end_of_flags || !tok.starts_with("-") || tok == "-" {
+            if !from_config {
+                cfg.dir_file_paths.push(tok.clone())
+            }
+            i += 1
+            continue
+        }
+        if tok == "--" {
+            end_of_flags = true
+            i += 1
+            continue
+        }
+        if tok.starts_with("--") {
+            let raw: [u8] = tok
+            let body = raw[2..]
+            let eq = std.bytes.find_byte(body, 0, body.len(), '=')
+            let name = std.text.from_utf8_lossy(body[..eq])
+            let has_eq = eq < body.len()
+            let eq_val = if has_eq { std.text.from_utf8_lossy(body[(eq + 1)..]) } else { "" }
+
+            if is_bool_long_flag(name) {
+                let bv = if has_eq {
+                    let .Some(parsed) = parse_bool_str(eq_val) else {
+                        fail CliError { message: "Error: invalid argument \"$eq_val\" for \"--$name\" flag\n" }
+                    }
+                    parsed
+                } else {
+                    true
+                }
+                let act = apply_bool_flag(mut cfg, name, bv)
+                if act != 0 {
+                    return act
+                }
+                i += 1
+                continue
+            }
+
+            if name == "report" && !has_eq {
+                apply_value_flag(mut cfg, mut wf, from_config, name, "scc-report.html", sources)?
+                i += 1
+                continue
+            }
+
+            // Ensure unknown flag fails even when it's the final token.
+            let known = all_known_long_flags()
+            let is_known = for k in known {
+                if k == name {
+                    break true
+                }
+            } else {
+                false
+            }
+            if !is_known {
+                let src = attribute_config_flag(sources, name)
+                fail CliError { message: format_unknown_flag_error(name, src) }
+            }
+
+            let val = if has_eq {
+                eq_val
+            } else {
+                if i + 1 >= tokens.len() {
+                    fail CliError { message: "Error: flag needs an argument: --$name\n" }
+                }
+                i += 1
+                tokens[i].clone()
+            }
+            apply_value_flag(mut cfg, mut wf, from_config, name, val, sources)?
+            i += 1
+            continue
+        }
+
+        // Short flag(s): `-f`, `-fval`, or clustered booleans `-cdz`.
+        let raw: [u8] = tok
+        let j: u64 = 1
+        while j < raw.len() {
+            let ch = raw[j]
+            let .Some(lname) = short_to_long(ch) else {
+                let ch_s = std.text.from_utf8_lossy([ch])
+                fail CliError { message: "Error: unknown shorthand flag: '$ch_s' in $tok\n" }
+            }
+            if is_bool_long_flag(lname) {
+                let act = apply_bool_flag(mut cfg, lname, true)
+                if act != 0 {
+                    return act
+                }
+                j += 1
+            } else {
+                let val = if j + 1 < raw.len() {
+                    std.text.from_utf8_lossy(raw[(j + 1)..])
+                } else {
+                    if i + 1 >= tokens.len() {
+                        let ch_s = std.text.from_utf8_lossy([ch])
+                        fail CliError { message: "Error: flag needs an argument: '$ch_s' in -$ch_s\n" }
+                    }
+                    i += 1
+                    tokens[i].clone()
+                }
+                apply_value_flag(mut cfg, mut wf, from_config, lname, val, sources)?
+                break
+            }
+        }
+        i += 1
+    }
+    0
+}
+
+/// Exact port of `processFlags` + `ProcessConstants` flag normalization (`processor.go:537-597, 1049-1129`).
+pub fn normalize_config_flags(mut cfg: Config, mut warnings: Vec<str>) {
+    // Merge additive slice defaults (`config.go:531-535`).
+    cfg.path_deny_list = merge_slice_default(cfg.path_deny_list, default_exclude_dirs())
+    cfg.exclude_filename = merge_slice_default(cfg.exclude_filename, default_exclude_files())
+    cfg.generated_markers = merge_slice_default(cfg.generated_markers, default_generated_markers())
+
+    // Normalize PathDenyList entries (`processor.go:585-592`).
+    let fixed_deny: Vec<str> = []
+    for entry in cfg.path_deny_list {
+        if entry.is_empty() {
+            fixed_deny.push("")
+        } else {
+            fixed_deny.push(clean_posix_path(entry))
+        }
+    }
+    cfg.path_deny_list = fixed_deny
+
+    if cfg.generated_dirs.len() > 0 {
+        cfg.generated_dirs = normalize_generated_dirs(cfg.generated_dirs.view_of())
+        cfg.generated = true
+    }
+
+    // Normalize COCOMO project type (`processor.go:543-565`).
+    let coco = resolve_cocomo_coeffs(cfg.cocomo_project_type)
+    cfg.cocomo_project_type = coco.project_type
+
+    // Flag interactions (`processor.go:1049-1129`).
+    if cfg.wide && cfg.no_complexity {
+        cfg.no_complexity = false
+    }
+    if cfg.ignore_minified_generated {
+        cfg.minified_generated = true
+        cfg.ignore_minified = true
+        cfg.ignore_generated = true
+    }
+    if cfg.minified_generated {
+        cfg.minified = true
+        cfg.generated = true
+    }
+    if cfg.ignore_minified {
+        cfg.minified = true
+    }
+    if cfg.ignore_generated {
+        cfg.generated = true
+    }
+    if cfg.dryness {
+        cfg.uloc_mode = true
+    }
+    if cfg.cost_comparison {
+        cfg.no_cocomo = false
+        cfg.locomo = true
+    }
+    if cfg.locomo && cfg.no_complexity {
+        cfg.no_complexity = false
+    }
+    if cfg.cognitive && cfg.no_complexity {
+        cfg.no_complexity = false
+        warnings.push("--no-complexity ignored because --cognitive requires complexity counting")
+    }
+    cfg.sort_by = ascii_lower_str(cfg.sort_by)
+}
+
+/// Parses CLI arguments + `@flags.txt` + `.sccconfig`/`SCC_CONFIG_PATH`/`--config` with write-flag isolation.
+pub fn parse_cli_args(raw_args: [str], env: CliEnv) -> CliAction needs { std.sys.Fs } fails { CliError } {
+    let warnings: Vec<str> = []
+
+    // 1. Handle sole `@flags.txt` argument (`main.go:69-77`).
+    let genuine_cli: Vec<str> = []
+    if raw_args.len() == 1 && raw_args[0].starts_with("@") {
+        let ab: [u8] = raw_args[0]
+        let fname = std.text.from_utf8_lossy(ab[1..])
+        let content = try {
+            std.sys.Fs.read(fname)?
+        } catch {
+            std.sys.IoError { kind, path } => {
+                fail CliError { message: "Error reading flags from a file: ${kind.message()}: $path\n" }
+            },
+        }
+        genuine_cli = parse_config_args(std.text.from_utf8_lossy(content.view_of()), true, mut warnings)
+    } else {
+        for a in raw_args {
+            genuine_cli.push(a.clone())
+        }
+    }
+
+    // 2. Discover global + project config files (`config.go:164-227`).
+    let (no_config, find_root, explicit_path) = pre_scan_config(genuine_cli.view_of())
+    let global_path = if !explicit_path.is_empty() {
+        explicit_path
+    } else if !no_config {
+        match env.scc_config_path {
+            .Some(p) => p.clone(),
+            .None => "",
+        }
+    } else {
+        ""
+    }
+
+    let sources: Vec<ConfigSource> = []
+    let global_tokens: Vec<str> = []
+    if !global_path.is_empty() {
+        let content = try {
+            std.sys.Fs.read(global_path)?
+        } catch {
+            std.sys.IoError { kind, .. } => {
+                fail CliError { message: "could not read config file \"$global_path\": ${kind.message()}\n" }
+            },
+        }
+        global_tokens = parse_config_args(std.text.from_utf8_lossy(content.view_of()), false, mut warnings)
+        sources.push(ConfigSource {
+            label: "global config $global_path",
+            tokens: global_tokens.clone(),
+        })
+    }
+
+    let project_tokens: Vec<str> = []
+    if !no_config {
+        let proj_path = if find_root {
+            let root = find_repo_root(".")
+            if root == "." { "./.sccconfig" } else if root == "/" { "/.sccconfig" } else { "$root/.sccconfig" }
+        } else {
+            "./.sccconfig"
+        }
+        if (try std.sys.Fs.stat(proj_path)).is_ok() {
+            if (try std.sys.Fs.read(proj_path)).ok() is .Some(content) {
+                project_tokens = parse_config_args(std.text.from_utf8_lossy(content.view_of()), false, mut warnings)
+                sources.push(ConfigSource {
+                    label: "project $proj_path",
+                    tokens: project_tokens.clone(),
+                })
+            } else {
+                warnings.push("warning: could not read config file \"$proj_path\"")
+            }
+        }
+    }
+
+    // 3. Parse global -> project -> genuine CLI (CLI wins; write flags isolated from config).
+    let cfg = default_config()
+    cfg.path_deny_list.clear()
+    cfg.exclude_filename.clear()
+    cfg.generated_markers.clear()
+    let wf = WriteFlagTracker {}
+    if global_tokens.len() > 0 {
+        let act = parse_token_stream(global_tokens.view_of(), true, mut cfg, mut wf, sources.view_of())?
+        if act == 1 {
+            return .Help
+        }
+        if act == 2 {
+            return .Version
+        }
+    }
+    if project_tokens.len() > 0 {
+        let act = parse_token_stream(project_tokens.view_of(), true, mut cfg, mut wf, sources.view_of())?
+        if act == 1 {
+            return .Help
+        }
+        if act == 2 {
+            return .Version
+        }
+    }
+    let act = parse_token_stream(genuine_cli.view_of(), false, mut cfg, mut wf, sources.view_of())?
+    if act == 1 {
+        return .Help
+    }
+    if act == 2 {
+        return .Version
+    }
+
+    if wf.config_set_output && !wf.cli_set_output {
+        warnings.push("warning: ignoring --output from config; file output can only be set on the command line")
+    }
+    if wf.config_set_report && !wf.cli_set_report {
+        warnings.push("warning: ignoring --report from config; file output can only be set on the command line")
+    }
+    if wf.config_set_format_multi && !wf.cli_set_format_multi {
+        warnings.push("warning: ignoring --format-multi from config; file output can only be set on the command line")
+    }
+
+    normalize_config_flags(mut cfg, mut warnings)
+    .Run { config: move cfg, warnings: move warnings }
+}

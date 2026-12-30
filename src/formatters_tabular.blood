@@ -1,0 +1,851 @@
+/// Tabular, wide, and cost/size formatters for `scc_blood`.
+/// Exact port of `ref/scc/processor/{formatters,formatters_tabular,formatters_cost}.go`.
+namespace scc_blood
+
+/// Pure formatting context injected from host `Env` / `Clock` so formatters stay effect-pure.
+pub struct FormatContext {
+    use_commas: bool = true
+    year: i64 = 2026
+    elapsed_ms: u64 = 0
+    timestamp_str: str = "1970-01-01 00:00:00"
+    project_paths: Vec<str> = []
+}
+
+/// Detects whether `LANG` enables `,` thousands grouping (`golang.org/x/text/message` with `en*`).
+pub fn lang_uses_commas(lang_env: Option<str>) -> bool {
+    let .Some(lang) = lang_env else {
+        return false
+    }
+    let low = ascii_lower_str(lang)
+    let raw: [u8] = low
+    if raw.len() >= 2 && raw[0] == 'e' && raw[1] == 'n' {
+        if raw.len() == 2 {
+            return true
+        }
+        let c = raw[2]
+        return c == '_' || c == '-' || c == '.'
+    }
+    false
+}
+
+// ============================================================================
+// Locale-Aware Numeric, Fixed-Width Padding & Unicode Display-Width Helpers
+// ============================================================================
+
+priv fn group_digits_into(mut out: std.bytes.Bytes, digits: [u8]) {
+    let n = digits.len()
+    if n <= 3 {
+        out.push_bytes(digits)
+        return
+    }
+    let first = n % 3
+    let pos: u64 = 0
+    if first > 0 {
+        out.push_bytes(digits[..first])
+        pos = first
+    }
+    while pos < n {
+        if pos > 0 {
+            out.push_byte(',')
+        }
+        out.push_bytes(digits[pos..(pos + 3)])
+        pos += 3
+    }
+}
+
+priv fn fmt_i64_loc(val: i64, grouped: bool) -> str {
+    let raw = std.bytes.Bytes.with_capacity(24)
+    raw.push_i64(val)
+    if !grouped {
+        return std.text.from_utf8_lossy(raw.view_of())
+    }
+    let view = raw.view_of()
+    let out = std.bytes.Bytes.with_capacity(32)
+    if view.len() > 0 && view[0] == '-' {
+        out.push_byte('-')
+        group_digits_into(mut out, view[1..])
+    } else {
+        group_digits_into(mut out, view)
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+priv fn fmt_u64_loc(val: u64, grouped: bool) -> str {
+    let raw = std.bytes.Bytes.with_capacity(24)
+    raw.push_u64(val)
+    if !grouped {
+        return std.text.from_utf8_lossy(raw.view_of())
+    }
+    let out = std.bytes.Bytes.with_capacity(32)
+    group_digits_into(mut out, raw.view_of())
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+priv fn fmt_f64_loc(val: f64, decimals: u8, grouped: bool) -> str {
+    let clean = if val == 0.0 { 0.0 } else { val }
+    let s = std.text.fmt_f64_fixed_ties_even(clean, decimals.to_u64())
+    if !grouped {
+        return s
+    }
+    let view: [u8] = s
+    let start: u64 = if view.len() > 0 && view[0] == '-' { 1 } else { 0 }
+    let dot = std.bytes.find_byte(view, start, view.len(), '.')
+    if dot - start <= 3 {
+        return s
+    }
+    let out = std.bytes.Bytes.with_capacity(view.len() + 8)
+    if start == 1 {
+        out.push_byte('-')
+    }
+    group_digits_into(mut out, view[start..dot])
+    if dot < view.len() {
+        out.push_bytes(view[dot..])
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+priv fn push_spaces(mut out: std.bytes.Bytes, n: u64) {
+    for _ in 0..n {
+        out.push_byte(' ')
+    }
+}
+
+priv fn push_left_runes(mut out: std.bytes.Bytes, s: str, width: u64) {
+    out.push_str(s)
+    let rc = std.text.char_count(s)
+    if rc < width {
+        push_spaces(mut out, width - rc)
+    }
+}
+
+priv fn push_right_runes(mut out: std.bytes.Bytes, s: str, width: u64) {
+    let rc = std.text.char_count(s)
+    if rc < width {
+        push_spaces(mut out, width - rc)
+    }
+    out.push_str(s)
+}
+
+priv fn trim_name_bytes(name: str, limit: u64) -> str {
+    if name.len() <= limit {
+        return name.clone()
+    }
+    let cut = std.text.floor_char_boundary(name, limit - 1)
+    let out = std.bytes.Bytes.with_capacity(cut + 3)
+    let raw: [u8] = name
+    out.push_bytes(raw[..cut])
+    out.push_str("…")
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Exact port of `unicodeAwareTrim` (`ref/scc/processor/formatters_tabular.go:213-251`).
+pub fn unicode_aware_trim(s: str, size: u64) -> str {
+    if s.len() <= size {
+        return s.clone()
+    }
+    if std.text.char_count(s) <= size {
+        return s.clone()
+    }
+    let n = s.len()
+    let total: u64 = 0
+    let pos: u64 = 0
+    while pos < n {
+        let cl = std.text.cluster_at(s, pos)
+        total += cl.width
+        pos = if cl.end > pos { cl.end } else { pos + 1 }
+    }
+
+    let dropped: u64 = 0
+    let offset: u64 = 0
+    while total > dropped && (total - dropped) > size && offset < n {
+        let cl = std.text.cluster_at(s, offset)
+        dropped += cl.width
+        offset = if cl.end > offset { cl.end } else { offset + 1 }
+    }
+    let raw: [u8] = s
+    let tail = std.text.from_utf8_lossy(raw[offset..]).trim()
+    "~$tail"
+}
+
+/// Exact port of `unicodeAwareRightPad` (`ref/scc/processor/formatters_tabular.go:268-270`).
+pub fn unicode_aware_right_pad(s: str, size: u64) -> str {
+    let w = std.text.str_width(s)
+    if w >= size {
+        return s.clone()
+    }
+    let out = std.bytes.Bytes.with_capacity(s.len() + (size - w))
+    out.push_str(s)
+    push_spaces(mut out, size - w)
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+priv fn pct_f64(value: i64, total: i64) -> f64 {
+    if total == 0 {
+        0.0
+    } else {
+        value.to_f64() / total.to_f64() * 100.0
+    }
+}
+
+priv fn push_repeat_str(mut out: std.bytes.Bytes, unit: str, count: u64) {
+    for _ in 0..count {
+        out.push_str(unit)
+    }
+}
+
+priv fn push_short_break(mut out: std.bytes.Bytes, cfg: Config) {
+    if cfg.no_hborder {
+        return
+    }
+    if cfg.ci {
+        push_repeat_str(mut out, "-", 79)
+    } else {
+        push_repeat_str(mut out, "─", 79)
+    }
+    out.push_byte('\n')
+}
+
+priv fn push_short_break_ci(mut out: std.bytes.Bytes) {
+    push_repeat_str(mut out, "-", 79)
+    out.push_byte('\n')
+}
+
+priv fn push_wide_break(mut out: std.bytes.Bytes, cfg: Config) {
+    if cfg.no_hborder {
+        return
+    }
+    let len: u64 = if cfg.cognitive { 120 } else { 109 }
+    if cfg.ci {
+        push_repeat_str(mut out, "-", len)
+    } else {
+        push_repeat_str(mut out, "─", len)
+    }
+    out.push_byte('\n')
+}
+
+priv fn push_wide_break_ci(mut out: std.bytes.Bytes) {
+    push_repeat_str(mut out, "-", 109)
+    out.push_byte('\n')
+}
+
+// ============================================================================
+// Cost & Size Footer Blocks (`ref/scc/processor/formatters_cost.go`)
+// ============================================================================
+
+/// Renders standard COCOMO summary lines (`formatters_cost.go:86-98`).
+pub fn append_cocomo_lines(mut out: std.bytes.Bytes, sum_code: i64, cfg: Config, grouped: bool) {
+    let coeffs = resolve_cocomo_coeffs(cfg.cocomo_project_type)
+    let r = compute_cocomo(sum_code, cfg)
+    // Exact Go parity: `int64(r.EstimatedCost)` truncates toward zero!
+    out.push_str("Estimated Cost to Develop (")
+    out.push_str(coeffs.project_type)
+    out.push_str(") ")
+    out.push_str(cfg.currency_symbol)
+    out.push_str(fmt_i64_loc(r.cost.to_i64(), grouped))
+    out.push_byte('\n')
+
+    out.push_str("Estimated Schedule Effort (")
+    out.push_str(coeffs.project_type)
+    out.push_str(") ")
+    out.push_str(fmt_f64_loc(r.schedule_months, 2, grouped))
+    out.push_str(" months\n")
+
+    if r.people != r.people {
+        out.push_str("Estimated People Required 1 Grandparent\n")
+    } else {
+        out.push_str("Estimated People Required (")
+        out.push_str(coeffs.project_type)
+        out.push_str(") ")
+        out.push_str(fmt_f64_loc(r.people, 2, grouped))
+        out.push_byte('\n')
+    }
+}
+
+/// Renders SLOCCount-style COCOMO block (`formatters_cost.go:15-35`).
+pub fn append_cocomo_sloccount_lines(mut out: std.bytes.Bytes, sum_code: i64, cfg: Config, grouped: bool) {
+    let c = resolve_cocomo_coeffs(cfg.cocomo_project_type)
+    let r = compute_cocomo(sum_code, cfg)
+
+    out.push_str("Total Physical Source Lines of Code (SLOC)                     = ")
+    out.push_str(fmt_i64_loc(sum_code, grouped))
+    out.push_byte('\n')
+
+    out.push_str("Development Effort Estimate, Person-Years (Person-Months)      = ")
+    out.push_str(fmt_f64_loc(r.effort / 12.0, 2, grouped))
+    out.push_str(" (")
+    out.push_str(fmt_f64_loc(r.effort, 2, grouped))
+    out.push_str(")\n")
+
+    out.push_str(" (Basic COCOMO model, Person-Months = ")
+    out.push_str(fmt_f64_loc(c.a, 2, grouped))
+    out.push_str("*(KSLOC**")
+    out.push_str(fmt_f64_loc(c.b, 2, grouped))
+    out.push_str(")*")
+    out.push_str(fmt_f64_loc(cfg.eaf, 2, grouped))
+    out.push_str(")\n")
+
+    out.push_str("Schedule Estimate, Years (Months)                              = ")
+    out.push_str(fmt_f64_loc(r.schedule_months / 12.0, 2, grouped))
+    out.push_str(" (")
+    out.push_str(fmt_f64_loc(r.schedule_months, 2, grouped))
+    out.push_str(")\n")
+
+    out.push_str(" (Basic COCOMO model, Months = ")
+    out.push_str(fmt_f64_loc(c.c, 2, grouped))
+    out.push_str("*(person-months**")
+    out.push_str(fmt_f64_loc(c.d, 2, grouped))
+    out.push_str("))\n")
+
+    out.push_str("Estimated Average Number of Developers (Effort/Schedule)       = ")
+    out.push_str(fmt_f64_loc(r.people, 2, grouped))
+    out.push_byte('\n')
+
+    out.push_str("Total Estimated Cost to Develop                                = ")
+    out.push_str(cfg.currency_symbol)
+    out.push_str(fmt_f64_loc(r.cost, 0, grouped))
+    out.push_byte('\n')
+
+    out.push_str(" (average salary = ")
+    out.push_str(cfg.currency_symbol)
+    out.push_str(fmt_i64_loc(cfg.average_wage, grouped))
+    out.push_str("/year, overhead = ")
+    out.push_str(fmt_f64_loc(cfg.overhead, 2, grouped))
+    out.push_str(")\n")
+}
+
+/// Renders LOCOMO LLM cost estimate block (`formatters_cost.go:112-133`).
+pub fn append_locomo_lines(
+    mut out: std.bytes.Bytes,
+    sum_code: i64,
+    sum_complexity: i64,
+    cfg: Config,
+    grouped: bool,
+) {
+    let r = compute_locomo(sum_code, sum_complexity, cfg)
+    out.push_str("LOCOMO LLM Cost Estimate (")
+    out.push_str(r.preset)
+    out.push_str(")\n")
+
+    out.push_str("  Tokens Required (in/out) ")
+    out.push_str(fmt_f64_loc(r.input_tokens / 1_000_000.0, 1, grouped))
+    out.push_str("M / ")
+    out.push_str(fmt_f64_loc(r.output_tokens / 1_000_000.0, 1, grouped))
+    out.push_str("M\n")
+
+    out.push_str("  Cost to Generate ")
+    out.push_str(cfg.currency_symbol)
+    out.push_str(fmt_f64_loc(r.cost, 0, grouped))
+    out.push_byte('\n')
+
+    out.push_str("  Estimated Cycles ")
+    out.push_str(fmt_f64_loc(r.iteration_factor, 1, grouped))
+    out.push_byte('\n')
+
+    if r.generation_seconds > 86400.0 {
+        out.push_str("  Generation Time (serial) ")
+        out.push_str(fmt_f64_loc(r.generation_seconds / 86400.0, 1, grouped))
+        out.push_str(" days\n")
+    } else if r.generation_seconds > 3600.0 {
+        out.push_str("  Generation Time (serial) ")
+        out.push_str(fmt_f64_loc(r.generation_seconds / 3600.0, 1, grouped))
+        out.push_str(" hours\n")
+    } else {
+        out.push_str("  Generation Time (serial) ")
+        out.push_str(fmt_f64_loc(r.generation_seconds / 60.0, 1, grouped))
+        out.push_str(" minutes\n")
+    }
+
+    out.push_str("  Human Review Time ")
+    out.push_str(fmt_f64_loc(r.review_hours, 1, grouped))
+    out.push_str(" hours\n")
+    out.push_str("  Disclaimer: rough ballpark for regenerating code using a LLM.\n")
+    out.push_str("  Does not account for context reuse, test generation, or heavy debugging.\n")
+}
+
+/// Renders processed byte/megabyte size block (`formatters_cost.go:135-178`).
+pub fn append_size_lines(mut out: std.bytes.Bytes, sum_bytes: i64, cfg: Config, ctx: FormatContext) {
+    let sz = compute_size(sum_bytes, cfg.size_unit, ctx.year)
+    if !sz.subtitle.is_empty() {
+        out.push_str(sz.subtitle)
+    }
+    out.push_str("Processed ")
+    out.push_str(fmt_i64_loc(sum_bytes, ctx.use_commas))
+    out.push_str(" bytes, ")
+    if sz.imaginary {
+        out.push_str("¯\\_(ツ)_/¯")
+    } else {
+        out.push_str(fmt_f64_loc(sz.megabytes, 3, ctx.use_commas))
+    }
+    out.push_str(" megabytes (")
+    out.push_str(sz.unit_label)
+    out.push_str(")\n")
+}
+
+// ============================================================================
+// Short Tabular Formatter (`formatters_tabular.go:272-427`)
+// ============================================================================
+
+priv fn push_short_row(
+    mut out: std.bytes.Bytes,
+    name: str,
+    files: i64,
+    lines: i64,
+    blank: i64,
+    comment: i64,
+    code: i64,
+    cx: i64,
+    no_cx: bool,
+    grouped: bool,
+) {
+    if !no_cx {
+        push_left_runes(mut out, name, 15)
+        out.push_byte(' ')
+        push_right_runes(mut out, fmt_i64_loc(files, grouped), 9)
+        out.push_byte(' ')
+        push_right_runes(mut out, fmt_i64_loc(lines, grouped), 11)
+        out.push_byte(' ')
+        push_right_runes(mut out, fmt_i64_loc(blank, grouped), 9)
+        out.push_byte(' ')
+        push_right_runes(mut out, fmt_i64_loc(comment, grouped), 9)
+        out.push_byte(' ')
+        push_right_runes(mut out, fmt_i64_loc(code, grouped), 10)
+        out.push_byte(' ')
+        push_right_runes(mut out, fmt_i64_loc(cx, grouped), 10)
+        out.push_byte('\n')
+    } else {
+        push_left_runes(mut out, name, 21)
+        out.push_byte(' ')
+        push_right_runes(mut out, fmt_i64_loc(files, grouped), 11)
+        out.push_byte(' ')
+        push_right_runes(mut out, fmt_i64_loc(lines, grouped), 11)
+        out.push_byte(' ')
+        push_right_runes(mut out, fmt_i64_loc(blank, grouped), 10)
+        out.push_byte(' ')
+        push_right_runes(mut out, fmt_i64_loc(comment, grouped), 11)
+        out.push_byte(' ')
+        push_right_runes(mut out, fmt_i64_loc(code, grouped), 10)
+        out.push_byte('\n')
+    }
+}
+
+/// Exact port of `fileSummarizeShort` (`ref/scc/processor/formatters_tabular.go:272-427`).
+pub fn format_tabular_short(report: RunSummary, cfg: Config, ctx: FormatContext) -> str {
+    let out = std.bytes.Bytes.with_capacity(2048)
+    let grouped = ctx.use_commas
+
+    push_short_break(mut out, cfg)
+    if !cfg.no_complexity {
+        push_left_runes(mut out, "Language", 15)
+        out.push_byte(' ')
+        push_right_runes(mut out, "Files", 9)
+        out.push_byte(' ')
+        push_right_runes(mut out, "Lines", 11)
+        out.push_byte(' ')
+        push_right_runes(mut out, "Blanks", 9)
+        out.push_byte(' ')
+        push_right_runes(mut out, "Comments", 9)
+        out.push_byte(' ')
+        push_right_runes(mut out, "Code", 10)
+        out.push_byte(' ')
+        push_right_runes(mut out, "Complexity", 10)
+        out.push_byte('\n')
+    } else {
+        push_left_runes(mut out, "Language", 21)
+        out.push_byte(' ')
+        push_right_runes(mut out, "Files", 11)
+        out.push_byte(' ')
+        push_right_runes(mut out, "Lines", 11)
+        out.push_byte(' ')
+        push_right_runes(mut out, "Blanks", 10)
+        out.push_byte(' ')
+        push_right_runes(mut out, "Comments", 11)
+        out.push_byte(' ')
+        push_right_runes(mut out, "Code", 10)
+        out.push_byte('\n')
+    }
+
+    if !cfg.by_file {
+        push_short_break(mut out, cfg)
+    }
+
+    let n_langs = report.languages.len()
+    for idx in 0..n_langs {
+        let s = report.languages[idx]
+        let add_break = false
+        if cfg.by_file {
+            push_short_break(mut out, cfg)
+        }
+        let trimmed = trim_name_bytes(s.name, 15)
+        push_short_row(
+            mut out,
+            trimmed,
+            s.count,
+            s.lines,
+            s.blank,
+            s.comment,
+            s.code,
+            active_complexity(s.complexity, s.cognitive, cfg.cognitive),
+            cfg.no_complexity,
+            grouped,
+        )
+
+        if cfg.percent {
+            out.push_str("Percentage ")
+            if !cfg.no_complexity {
+                push_right_runes(mut out, fmt_f64_loc(pct_f64(s.count, report.sum_files), 1, grouped), 13)
+                out.push_str("% ")
+                push_right_runes(mut out, fmt_f64_loc(pct_f64(s.lines, report.sum_lines), 1, grouped), 10)
+                out.push_str("% ")
+                push_right_runes(mut out, fmt_f64_loc(pct_f64(s.blank, report.sum_blank), 1, grouped), 8)
+                out.push_str("% ")
+                push_right_runes(mut out, fmt_f64_loc(pct_f64(s.comment, report.sum_comment), 1, grouped), 8)
+                out.push_str("% ")
+                push_right_runes(mut out, fmt_f64_loc(pct_f64(s.code, report.sum_code), 1, grouped), 9)
+                out.push_str("% ")
+                let acx = active_complexity(s.complexity, s.cognitive, cfg.cognitive)
+                let tot_acx = active_complexity(report.sum_complexity, report.sum_cognitive, cfg.cognitive)
+                push_right_runes(mut out, fmt_f64_loc(pct_f64(acx, tot_acx), 1, grouped), 9)
+                out.push_str("%\n")
+            } else {
+                push_right_runes(mut out, fmt_f64_loc(pct_f64(s.count, report.sum_files), 1, grouped), 21)
+                out.push_str("% ")
+                push_right_runes(mut out, fmt_f64_loc(pct_f64(s.lines, report.sum_lines), 1, grouped), 10)
+                out.push_str("% ")
+                push_right_runes(mut out, fmt_f64_loc(pct_f64(s.blank, report.sum_blank), 1, grouped), 9)
+                out.push_str("% ")
+                push_right_runes(mut out, fmt_f64_loc(pct_f64(s.comment, report.sum_comment), 1, grouped), 10)
+                out.push_str("% ")
+                push_right_runes(mut out, fmt_f64_loc(pct_f64(s.code, report.sum_code), 1, grouped), 9)
+                out.push_str("%\n")
+            }
+            add_break = true
+        }
+
+        if cfg.max_mean {
+            let (mx, mn) = compute_max_mean(s.line_length.view_of())
+            out.push_str("MaxLine / MeanLine ")
+            if !cfg.no_complexity {
+                push_right_runes(mut out, fmt_u64_loc(mx, grouped), 6)
+            } else {
+                push_right_runes(mut out, fmt_u64_loc(mx, grouped), 14)
+            }
+            out.push_byte(' ')
+            push_right_runes(mut out, fmt_u64_loc(mn, grouped), 11)
+            out.push_byte('\n')
+            add_break = true
+        }
+
+        if cfg.by_file {
+            push_short_break(mut out, cfg)
+            for res in s.files {
+                let tmp = unicode_aware_trim(res.location, 26)
+                if !cfg.no_complexity {
+                    let padded = unicode_aware_right_pad(tmp, 27)
+                    out.push_str(padded)
+                    out.push_byte(' ')
+                    push_right_runes(mut out, fmt_i64_loc(res.lines, grouped), 9)
+                    out.push_byte(' ')
+                    push_right_runes(mut out, fmt_i64_loc(res.blank, grouped), 9)
+                    out.push_byte(' ')
+                    push_right_runes(mut out, fmt_i64_loc(res.comment, grouped), 9)
+                    out.push_byte(' ')
+                    push_right_runes(mut out, fmt_i64_loc(res.code, grouped), 10)
+                    out.push_byte(' ')
+                    let fcx = active_complexity(res.complexity, res.cognitive, cfg.cognitive)
+                    push_right_runes(mut out, fmt_i64_loc(fcx, grouped), 10)
+                    out.push_byte('\n')
+                } else {
+                    let padded = unicode_aware_right_pad(tmp, 34)
+                    out.push_str(padded)
+                    out.push_byte(' ')
+                    push_right_runes(mut out, fmt_i64_loc(res.lines, grouped), 10)
+                    out.push_byte(' ')
+                    push_right_runes(mut out, fmt_i64_loc(res.blank, grouped), 10)
+                    out.push_byte(' ')
+                    push_right_runes(mut out, fmt_i64_loc(res.comment, grouped), 11)
+                    out.push_byte(' ')
+                    push_right_runes(mut out, fmt_i64_loc(res.code, grouped), 10)
+                    out.push_byte('\n')
+                }
+            }
+        }
+
+        if cfg.uloc_mode {
+            out.push_str("(ULOC) ")
+            if !cfg.no_complexity {
+                push_right_runes(mut out, fmt_u64_loc(s.uloc, grouped), 30)
+            } else {
+                push_right_runes(mut out, fmt_u64_loc(s.uloc, grouped), 38)
+            }
+            out.push_byte('\n')
+            add_break = true
+        }
+
+        if add_break && !cfg.by_file && idx + 1 < n_langs {
+            push_short_break_ci(mut out)
+        }
+    }
+
+    push_short_break(mut out, cfg)
+    push_short_row(
+        mut out,
+        "Total",
+        report.sum_files,
+        report.sum_lines,
+        report.sum_blank,
+        report.sum_comment,
+        report.sum_code,
+        active_complexity(report.sum_complexity, report.sum_cognitive, cfg.cognitive),
+        cfg.no_complexity,
+        grouped,
+    )
+    push_short_break(mut out, cfg)
+
+    if cfg.uloc_mode {
+        out.push_str("Unique Lines of Code (ULOC) ")
+        push_right_runes(mut out, fmt_u64_loc(report.global_uloc, grouped), 9)
+        out.push_byte('\n')
+        if cfg.dryness {
+            let dry = compute_dryness(report.global_uloc, report.sum_lines)
+            out.push_str("DRYness % ")
+            push_right_runes(mut out, fmt_f64_loc(dry, 2, grouped), 27)
+            out.push_byte('\n')
+        }
+        push_short_break(mut out, cfg)
+    }
+
+    if !cfg.no_cocomo {
+        if cfg.sloccount_format {
+            append_cocomo_sloccount_lines(mut out, report.sum_code, cfg, grouped)
+        } else {
+            append_cocomo_lines(mut out, report.sum_code, cfg, grouped)
+        }
+        push_short_break(mut out, cfg)
+    }
+    if cfg.locomo {
+        append_locomo_lines(mut out, report.sum_code, report.sum_complexity, cfg, grouped)
+        push_short_break(mut out, cfg)
+    }
+    if !cfg.no_size {
+        append_size_lines(mut out, report.sum_bytes, cfg, ctx)
+        push_short_break(mut out, cfg)
+    }
+
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+// ============================================================================
+// Wide Tabular Formatter (`formatters_tabular.go:59-200`)
+// ============================================================================
+
+priv fn push_wide_row(
+    mut out: std.bytes.Bytes,
+    name: str,
+    files: i64,
+    lines: i64,
+    blank: i64,
+    comment: i64,
+    code: i64,
+    cx: i64,
+    cog: i64,
+    weighted: f64,
+    show_cog: bool,
+    grouped: bool,
+) {
+    push_left_runes(mut out, name, 24)
+    out.push_byte(' ')
+    push_right_runes(mut out, fmt_i64_loc(files, grouped), 8)
+    out.push_byte(' ')
+    push_right_runes(mut out, fmt_i64_loc(lines, grouped), 12)
+    out.push_byte(' ')
+    push_right_runes(mut out, fmt_i64_loc(blank, grouped), 10)
+    out.push_byte(' ')
+    push_right_runes(mut out, fmt_i64_loc(comment, grouped), 10)
+    out.push_byte(' ')
+    push_right_runes(mut out, fmt_i64_loc(code, grouped), 12)
+    out.push_byte(' ')
+    push_right_runes(mut out, fmt_i64_loc(cx, grouped), 10)
+    if show_cog {
+        out.push_byte(' ')
+        push_right_runes(mut out, fmt_i64_loc(cog, grouped), 10)
+    }
+    out.push_byte(' ')
+    push_right_runes(mut out, fmt_f64_loc(weighted, 2, grouped), 16)
+    out.push_byte('\n')
+}
+
+/// Exact port of `fileSummarizeLong` (`ref/scc/processor/formatters_tabular.go:59-200`).
+pub fn format_tabular_wide(report: RunSummary, cfg: Config, ctx: FormatContext) -> str {
+    let out = std.bytes.Bytes.with_capacity(2048)
+    let grouped = ctx.use_commas
+
+    push_wide_break(mut out, cfg)
+    push_left_runes(mut out, "Language", 24)
+    out.push_byte(' ')
+    push_right_runes(mut out, "Files", 8)
+    out.push_byte(' ')
+    push_right_runes(mut out, "Lines", 12)
+    out.push_byte(' ')
+    push_right_runes(mut out, "Blanks", 10)
+    out.push_byte(' ')
+    push_right_runes(mut out, "Comments", 10)
+    out.push_byte(' ')
+    push_right_runes(mut out, "Code", 12)
+    out.push_byte(' ')
+    push_right_runes(mut out, "Complexity", 10)
+    if cfg.cognitive {
+        out.push_byte(' ')
+        push_right_runes(mut out, "Cognitive", 10)
+    }
+    out.push_byte(' ')
+    push_right_runes(mut out, "Complexity/Lines", 16)
+    out.push_byte('\n')
+
+    if !cfg.by_file {
+        push_wide_break(mut out, cfg)
+    }
+
+    let n_langs = report.languages.len()
+    for idx in 0..n_langs {
+        let s = report.languages[idx]
+        if cfg.by_file {
+            push_wide_break(mut out, cfg)
+        }
+        let trimmed = trim_name_bytes(s.name, 22)
+        let weighted = if s.code != 0 {
+            (s.complexity.to_f64() / s.code.to_f64()) * 100.0
+        } else {
+            0.0
+        }
+        push_wide_row(
+            mut out,
+            trimmed,
+            s.count,
+            s.lines,
+            s.blank,
+            s.comment,
+            s.code,
+            s.complexity,
+            s.cognitive,
+            weighted,
+            cfg.cognitive,
+            grouped,
+        )
+
+        if cfg.percent {
+            out.push_str("Percentage ")
+            push_right_runes(mut out, fmt_f64_loc(pct_f64(s.count, report.sum_files), 1, grouped), 21)
+            out.push_str("% ")
+            push_right_runes(mut out, fmt_f64_loc(pct_f64(s.lines, report.sum_lines), 1, grouped), 11)
+            out.push_str("% ")
+            push_right_runes(mut out, fmt_f64_loc(pct_f64(s.blank, report.sum_blank), 1, grouped), 9)
+            out.push_str("% ")
+            push_right_runes(mut out, fmt_f64_loc(pct_f64(s.comment, report.sum_comment), 1, grouped), 9)
+            out.push_str("% ")
+            push_right_runes(mut out, fmt_f64_loc(pct_f64(s.code, report.sum_code), 1, grouped), 11)
+            out.push_str("% ")
+            push_right_runes(mut out, fmt_f64_loc(pct_f64(s.complexity, report.sum_complexity), 1, grouped), 9)
+            out.push_str("%\n")
+            if !cfg.uloc_mode && !cfg.by_file && idx + 1 < n_langs {
+                push_wide_break_ci(mut out)
+            }
+        }
+
+        if cfg.max_mean {
+            let (mx, mn) = compute_max_mean(s.line_length.view_of())
+            out.push_str("MaxLine / MeanLine ")
+            push_right_runes(mut out, fmt_u64_loc(mx, grouped), 14)
+            out.push_byte(' ')
+            push_right_runes(mut out, fmt_u64_loc(mn, grouped), 12)
+            out.push_byte('\n')
+        }
+
+        if cfg.uloc_mode {
+            out.push_str("(ULOC) ")
+            push_right_runes(mut out, fmt_u64_loc(s.uloc, grouped), 39)
+            out.push_byte('\n')
+            if !cfg.by_file && idx + 1 < n_langs {
+                push_wide_break_ci(mut out)
+            }
+        }
+
+        if cfg.by_file {
+            push_wide_break(mut out, cfg)
+            for res in s.files {
+                let tmp = unicode_aware_trim(res.location, 32)
+                let padded = unicode_aware_right_pad(tmp, 33)
+                out.push_str(padded)
+                out.push_byte(' ')
+                push_right_runes(mut out, fmt_i64_loc(res.lines, grouped), 12)
+                out.push_byte(' ')
+                push_right_runes(mut out, fmt_i64_loc(res.blank, grouped), 10)
+                out.push_byte(' ')
+                push_right_runes(mut out, fmt_i64_loc(res.comment, grouped), 10)
+                out.push_byte(' ')
+                push_right_runes(mut out, fmt_i64_loc(res.code, grouped), 12)
+                out.push_byte(' ')
+                push_right_runes(mut out, fmt_i64_loc(res.complexity, grouped), 10)
+                if cfg.cognitive {
+                    out.push_byte(' ')
+                    push_right_runes(mut out, fmt_i64_loc(res.cognitive, grouped), 10)
+                }
+                out.push_byte(' ')
+                push_right_runes(mut out, fmt_f64_loc(res.weighted_complexity, 2, grouped), 16)
+                out.push_byte('\n')
+            }
+        }
+    }
+
+    let total_weighted = if report.sum_code != 0 {
+        (report.sum_complexity.to_f64() / report.sum_code.to_f64()) * 100.0
+    } else {
+        0.0
+    }
+    push_wide_break(mut out, cfg)
+    push_wide_row(
+        mut out,
+        "Total",
+        report.sum_files,
+        report.sum_lines,
+        report.sum_blank,
+        report.sum_comment,
+        report.sum_code,
+        report.sum_complexity,
+        report.sum_cognitive,
+        total_weighted,
+        cfg.cognitive,
+        grouped,
+    )
+    push_wide_break(mut out, cfg)
+
+    if cfg.uloc_mode {
+        out.push_str("Unique Lines of Code (ULOC) ")
+        push_right_runes(mut out, fmt_u64_loc(report.global_uloc, grouped), 18)
+        out.push_byte('\n')
+        if cfg.dryness {
+            let dry = compute_dryness(report.global_uloc, report.sum_lines)
+            out.push_str("DRYness % ")
+            push_right_runes(mut out, fmt_f64_loc(dry, 2, grouped), 36)
+            out.push_byte('\n')
+        }
+        push_wide_break(mut out, cfg)
+    }
+
+    // Exact Go quirk (`formatters_tabular.go:185-198`): NO break between COCOMO, LOCOMO, and Size in wide mode!
+    if !cfg.no_cocomo {
+        if cfg.sloccount_format {
+            append_cocomo_sloccount_lines(mut out, report.sum_code, cfg, grouped)
+        } else {
+            append_cocomo_lines(mut out, report.sum_code, cfg, grouped)
+        }
+    }
+    if cfg.locomo {
+        append_locomo_lines(mut out, report.sum_code, report.sum_complexity, cfg, grouped)
+    }
+    if !cfg.no_size {
+        append_size_lines(mut out, report.sum_bytes, cfg, ctx)
+        push_wide_break(mut out, cfg)
+    }
+
+    std.text.from_utf8_lossy(out.view_of())
+}

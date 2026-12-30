@@ -1,0 +1,769 @@
+/// Byte-indexed Trie and `LanguageFeature` compiler for `scc_blood`.
+/// Exact port of `ref/scc/processor/structs.go:345-434` and `ref/scc/processor/processor.go:844-1047`.
+namespace scc_blood
+
+/// Compact node inside a flat `Trie` arena (28 bytes `Copy`).
+/// `edge_count` in `0..=4` stores children inline in `ch`/`child`;
+/// `edge_count == 255` stores a dense 256-entry table at `dense_tables[child[0]]`.
+/// Closer bytes live in `Trie.close_pool[close_off..(close_off + close_len)]`.
+@derive(Copy)
+pub struct TrieNode {
+    typ: u8
+    edge_count: u8
+    close_len: u16
+    close_off: u32
+    child: [u32; 4]
+    ch: [u8; 4]
+}
+
+/// Hybrid compact flat-vector byte Trie (inline 4-edge nodes + dense promotion for fanout > 4).
+pub struct Trie {
+    nodes: Vec<TrieNode>
+    dense_tables: Vec<[u32; 256]>
+    close_pool: Vec<u8>
+}
+
+/// Zero-allocation result of `trie_match` (`close_node == 0` when no closer is attached).
+@derive(Copy, Eq)
+pub struct TrieMatch {
+    typ: u8
+    depth: u64
+    close_node: u32
+}
+
+/// Compiled per-language heuristic with necessary literal prefilter and optional anchored form.
+pub struct CompiledHeuristic {
+    re: CompiledRegex
+    anchored_re: Option<CompiledRegex>
+    anchored_tab_only: bool
+    literals: Vec<Vec<u8>>
+    anchored: bool
+}
+
+/// Lightweight heuristic/keyword-only view for shared-extension disambiguation (zero `Trie` cost).
+priv struct DetectorHint {
+    has_keywords: bool
+    keyword_bytes: Vec<Vec<u8>>
+    heuristics: Vec<CompiledHeuristic>
+}
+
+/// Compiled runtime feature set for one language (`ref/scc/processor/structs.go:134-170`).
+/// Built lazily on demand per language encountered in a run.
+pub struct LanguageFeature {
+    tokens: Trie
+    multi_line_comments: Trie
+    multi_line: Vec<MultiLinePair>
+    line_comment: Vec<str>
+    nested: bool
+    line_splice: bool
+    word_comments: bool
+    comment_is_word: bool
+    escape: u8
+    doubled_quote: bool
+    closer_escapes: Vec<u8>
+    postfix_excludes: Vec<Vec<u8>>
+    complexity_check_mask: u8
+    single_line_comment_mask: u8
+    multi_line_comment_mask: u8
+    string_check_mask: u8
+    process_mask: u8
+    token_first: [bool; 256]
+    stop_mask: [u8; 256]
+    has_special_quote: bool
+    has_doc_string: bool
+    keywords: Vec<str>
+    keyword_bytes: Vec<Vec<u8>>
+    heuristics: Vec<CompiledHeuristic>
+    quotes: Vec<QuoteDef>
+}
+
+/// Exact identifier continuation check (`ref/scc/processor/workers.go:115-117`).
+@inline(always)
+pub fn is_ident_continue(b: u8) -> bool {
+    (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
+}
+
+priv fn make_trie_node() -> TrieNode {
+    TrieNode {
+        typ: T_NONE,
+        edge_count: 0,
+        close_len: 0,
+        close_off: 0,
+        child: [0u32; 4],
+        ch: [0u8; 4],
+    }
+}
+
+/// Creates a new empty `Trie` (zero heap allocations until first insertion).
+pub fn Trie.new() -> Trie {
+    Trie {
+        nodes: [],
+        dense_tables: [],
+        close_pool: [],
+    }
+}
+
+priv fn trie_ensure_root(mut t: Trie) {
+    if t.nodes.len() == 0 {
+        t.nodes.push(make_trie_node())
+    }
+}
+
+/// Branchless 4-way inline child lookup: unused slots have `child[k] == 0u32`,
+/// so matching an unused slot ORs in 0 without branching on `edge_count`.
+@overflow(wrap)
+@inline(always)
+priv fn trie_step_inline(node: TrieNode, b: u8) -> u32 {
+    (if node.ch[0] == b { node.child[0] } else { 0u32 })
+        | (if node.ch[1] == b { node.child[1] } else { 0u32 })
+        | (if node.ch[2] == b { node.child[2] } else { 0u32 })
+        | (if node.ch[3] == b { node.child[3] } else { 0u32 })
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn trie_step(t: Trie, node_idx: u32, b: u8) -> u32 {
+    let node = t.nodes[node_idx.to_u64()]
+    if node.edge_count != 255 {
+        trie_step_inline(node, b)
+    } else {
+        t.dense_tables[node.child[0].to_u64()][b.to_u64()]
+    }
+}
+
+priv fn trie_get_or_insert_child(mut t: Trie, cur: u64, b: u8) -> u64 {
+    let ec = t.nodes[cur].edge_count
+    if ec == 255 {
+        let dt_idx = t.nodes[cur].child[0].to_u64()
+        let next = t.dense_tables[dt_idx][b.to_u64()]
+        if next != 0 {
+            return next.to_u64()
+        }
+        let id = t.nodes.len().to_u32()
+        t.nodes.push(make_trie_node())
+        t.dense_tables[dt_idx][b.to_u64()] = id
+        return id.to_u64()
+    }
+
+    let ec_u = ec.to_u64()
+    for k in 0u64..ec_u {
+        if t.nodes[cur].ch[k] == b {
+            return t.nodes[cur].child[k].to_u64()
+        }
+    }
+
+    let id = t.nodes.len().to_u32()
+    t.nodes.push(make_trie_node())
+    if ec < 4 {
+        t.nodes[cur].ch[ec_u] = b
+        t.nodes[cur].child[ec_u] = id
+        t.nodes[cur].edge_count = ec + 1
+        return id.to_u64()
+    }
+
+    // Promote 4-edge inline node to a dense 256-entry table.
+    let tbl = [0u32; 256]
+    let old = t.nodes[cur]
+    tbl[old.ch[0].to_u64()] = old.child[0]
+    tbl[old.ch[1].to_u64()] = old.child[1]
+    tbl[old.ch[2].to_u64()] = old.child[2]
+    tbl[old.ch[3].to_u64()] = old.child[3]
+    tbl[b.to_u64()] = id
+    let dt_id = t.dense_tables.len().to_u32()
+    if dt_id == 0 {
+        t.dense_tables = Vec.with_capacity<[u32; 256]>(1)
+    }
+    t.dense_tables.push(tbl)
+    t.nodes[cur].edge_count = 255
+    t.nodes[cur].child[0] = dt_id
+    id.to_u64()
+}
+
+/// Inserts `token` with `token_type` (`ref/scc/processor/structs.go:352-363`).
+pub fn Trie.insert(mut t: Trie, token_type: u8, token: [u8]) {
+    trie_ensure_root(mut t)
+    let cur: u64 = 0
+    for c in token {
+        cur = trie_get_or_insert_child(mut t, cur, c)
+    }
+    t.nodes[cur].typ = token_type
+}
+
+/// Inserts an open/close token pair (`ref/scc/processor/structs.go:366-378`).
+pub fn Trie.insert_close(mut t: Trie, token_type: u8, open_token: [u8], close_token: [u8]) {
+    trie_ensure_root(mut t)
+    let cur: u64 = 0
+    for c in open_token {
+        cur = trie_get_or_insert_child(mut t, cur, c)
+    }
+    t.nodes[cur].typ = token_type
+    if close_token.len() > 0 {
+        let off = t.close_pool.len().to_u32()
+        for b in close_token {
+            t.close_pool.push(b)
+        }
+        t.nodes[cur].close_off = off
+        t.nodes[cur].close_len = close_token.len().to_u16()
+    } else {
+        t.nodes[cur].close_off = 0
+        t.nodes[cur].close_len = 0
+    }
+}
+
+/// Exact port of `Trie.Match` (`ref/scc/processor/structs.go:381-420`), preserving Go's
+/// `prevClosedNode`/`prevEnd` fallbacks and exact end-of-slice `depth` semantics.
+@overflow(wrap)
+priv fn trie_match(t: Trie, token: [u8]) -> TrieMatch {
+    let n = token.len()
+    if t.nodes.len() == 0 {
+        return TrieMatch { typ: T_NONE, depth: 0, close_node: 0 }
+    }
+    if n == 0 {
+        return TrieMatch { typ: t.nodes[0].typ, depth: 0, close_node: 0 }
+    }
+
+    // Specialized depth-0 root lookup (avoids per-step struct copies and fast-exits 1-byte leaf tokens).
+    let b0 = token[0]
+    let root = t.nodes[0]
+    let node_idx: u32 = if root.edge_count == 255 {
+        t.dense_tables[root.child[0].to_u64()][b0.to_u64()]
+    } else {
+        trie_step_inline(root, b0)
+    }
+    if node_idx == 0 {
+        return TrieMatch { typ: root.typ, depth: 0, close_node: 0 }
+    }
+
+    let cur_node = t.nodes[node_idx.to_u64()]
+    let prev_closed_node: u32 = 0
+    let prev_closed_depth: u64 = 0
+    let prev_typ: u8 = T_NONE
+    let prev_end: u64 = 0
+
+    // Fast path for 1-byte leaf tokens (e.g. `"`, `'`, `?`, `&`, `|`, `;`): zero loop entry!
+    if cur_node.edge_count == 0 {
+        let depth: u64 = if n > 1 { 1 } else { 0 }
+        let cn = if cur_node.close_len > 0 { node_idx } else { 0u32 }
+        return TrieMatch { typ: cur_node.typ, depth, close_node: cn }
+    }
+
+    if cur_node.close_len > 0 {
+        prev_closed_node = node_idx
+        prev_closed_depth = 0
+    } else if cur_node.typ != T_NONE {
+        prev_typ = cur_node.typ
+        prev_end = 1
+    }
+
+    let depth: u64 = 0
+    let d: u64 = 1
+    while d < n {
+        depth = d
+        let b = token[d]
+        let next: u32 = if cur_node.edge_count != 255 {
+            trie_step_inline(cur_node, b)
+        } else {
+            t.dense_tables[cur_node.child[0].to_u64()][b.to_u64()]
+        }
+        if next == 0 {
+            break
+        }
+        node_idx = next
+        cur_node = t.nodes[node_idx.to_u64()]
+        if cur_node.close_len > 0 {
+            prev_closed_node = node_idx
+            prev_closed_depth = d
+        } else if cur_node.typ != T_NONE {
+            prev_typ = cur_node.typ
+            prev_end = d + 1
+        }
+        if cur_node.edge_count == 0 {
+            if d + 1 < n {
+                depth = d + 1
+            }
+            break
+        }
+        d += 1
+    }
+
+    let cur_typ = cur_node.typ
+    if cur_typ == T_NONE && prev_closed_node != 0 {
+        return TrieMatch {
+            typ: t.nodes[prev_closed_node.to_u64()].typ,
+            depth: prev_closed_depth,
+            close_node: prev_closed_node,
+        }
+    }
+    if cur_typ == T_NONE && prev_end > 0 {
+        return TrieMatch {
+            typ: prev_typ,
+            depth: prev_end,
+            close_node: 0,
+        }
+    }
+    let cn = if cur_node.close_len > 0 { node_idx } else { 0u32 }
+    TrieMatch {
+        typ: cur_typ,
+        depth,
+        close_node: cn,
+    }
+}
+
+/// Zero-allocation slice view of the closer bytes for `close_node` returned by `trie_match`.
+@overflow(wrap)
+@inline(always)
+priv fn trie_close_bytes(t: Trie, close_node: u32) -> [u8] {
+    if close_node == 0 || t.nodes.len() == 0 {
+        return b""
+    }
+    let cur_u = close_node.to_u64()
+    let len = t.nodes[cur_u].close_len.to_u64()
+    if len == 0 {
+        return b""
+    }
+    let off = t.nodes[cur_u].close_off.to_u64()
+    t.close_pool.view_of()[off..(off + len)]
+}
+
+/// Exact port of `Trie.whole` (`ref/scc/processor/structs.go:425-434`).
+@overflow(wrap)
+priv fn trie_whole(t: Trie, token: [u8]) -> bool {
+    if t.nodes.len() == 0 {
+        return false
+    }
+    let cur: u32 = 0
+    for c in token {
+        let next = trie_step(t, cur, c)
+        if next == 0 {
+            return false
+        }
+        cur = next
+    }
+    t.nodes[cur.to_u64()].typ != T_NONE
+}
+
+/// Exact port of `checkLength` (`ref/scc/processor/workers.go:258-264`).
+@overflow(wrap)
+@inline(always)
+priv fn trie_check_length(t: Trie, content: [u8], index: u64, offset_jump: u64) -> u64 {
+    if index + offset_jump == content.len() - 1 && trie_whole(t, content[index..]) {
+        return offset_jump + 1
+    }
+    if offset_jump > 1 { offset_jump } else { 1 }
+}
+
+/// Exact port of `caseSpellings` (`ref/scc/processor/processor.go:844-881`):
+/// expands ASCII letter case combinations iff `case_insensitive && 1 <= letters <= 8`.
+priv fn case_spellings(tokens: Vec<str>, case_insensitive: bool) -> Vec<str> {
+    if !case_insensitive {
+        return tokens.clone()
+    }
+    let spellings = Vec.with_capacity<str>(tokens.len())
+    let buf = std.bytes.Bytes.with_capacity(32)
+    for tok in tokens {
+        let raw: [u8] = tok
+        let letters: u64 = 0
+        for b in raw {
+            if ascii_lower_byte(b) != ascii_upper_byte(b) {
+                letters += 1
+            }
+        }
+        if letters == 0 || letters > 8 {
+            spellings.push(tok.clone())
+            continue
+        }
+        let total_masks = 1u64 << letters
+        for mask in 0u64..total_masks {
+            buf.clear()
+            let bit: u64 = 0
+            for b in raw {
+                let lo = ascii_lower_byte(b)
+                let hi = ascii_upper_byte(b)
+                if hi != lo {
+                    if ((mask >> bit) & 1u64) != 0 {
+                        buf.push_byte(hi)
+                    } else {
+                        buf.push_byte(lo)
+                    }
+                    bit += 1
+                } else {
+                    buf.push_byte(lo)
+                }
+            }
+            spellings.push(std.text.from_utf8_lossy(buf.view_of()))
+        }
+    }
+    spellings
+}
+
+/// Zero-allocation case-insensitive token insertion directly into `t`, returning the OR-mask of first bytes.
+priv fn insert_tokens_with_case(
+    mut t: Trie,
+    token_type: u8,
+    tokens: [str],
+    case_insensitive: bool,
+    do_insert: bool,
+) -> u8 {
+    let mask: u8 = 0
+    if !case_insensitive {
+        for tok in tokens {
+            let vb: [u8] = tok
+            if vb.len() > 0 {
+                mask = mask | vb[0]
+                if do_insert {
+                    t.insert(token_type, vb)
+                }
+            }
+        }
+        return mask
+    }
+    let buf = std.bytes.Bytes.with_capacity(32)
+    for tok in tokens {
+        let raw: [u8] = tok
+        if raw.len() == 0 {
+            continue
+        }
+        let letters: u64 = 0
+        for b in raw {
+            if ascii_lower_byte(b) != ascii_upper_byte(b) {
+                letters += 1
+            }
+        }
+        if letters == 0 || letters > 8 {
+            mask = mask | raw[0]
+            if do_insert {
+                t.insert(token_type, raw)
+            }
+            continue
+        }
+        let total_masks = 1u64 << letters
+        for m in 0u64..total_masks {
+            buf.clear()
+            let bit: u64 = 0
+            for b in raw {
+                let lo = ascii_lower_byte(b)
+                let hi = ascii_upper_byte(b)
+                if hi != lo {
+                    if ((m >> bit) & 1u64) != 0 {
+                        buf.push_byte(hi)
+                    } else {
+                        buf.push_byte(lo)
+                    }
+                    bit += 1
+                } else {
+                    buf.push_byte(lo)
+                }
+            }
+            let vb = buf.view_of()
+            mask = mask | vb[0]
+            if do_insert {
+                t.insert(token_type, vb)
+            }
+        }
+    }
+    mask
+}
+
+/// Returns the default `token_first` table (`'\n'` and `0x00` marked `true`).
+pub fn empty_token_first() -> [bool; 256] {
+    let tf: [bool; 256] = [false; 256]
+    tf['\n'] = true
+    tf[0] = true
+    tf
+}
+
+/// Empty `stop_mask` table (`1u8` only for `'\n'` and `0x00`).
+priv fn empty_stop_mask() -> [u8; 256] {
+    let t = [0u8; 256]
+    t[10] = 1u8
+    t[0] = 1u8
+    t
+}
+
+/// Builds an empty `LanguageFeature` (plain text, `process_mask == 0`, used for `Unknown`).
+priv fn empty_language_feature() -> LanguageFeature {
+    LanguageFeature {
+        tokens: Trie.new(),
+        multi_line_comments: Trie.new(),
+        multi_line: [],
+        line_comment: [],
+        nested: false,
+        line_splice: false,
+        word_comments: false,
+        comment_is_word: false,
+        escape: '\\',
+        doubled_quote: false,
+        closer_escapes: [],
+        postfix_excludes: [],
+        complexity_check_mask: 0,
+        single_line_comment_mask: 0,
+        multi_line_comment_mask: 0,
+        string_check_mask: 0,
+        process_mask: 0,
+        token_first: empty_token_first(),
+        stop_mask: empty_stop_mask(),
+        has_special_quote: false,
+        has_doc_string: false,
+        keywords: [],
+        keyword_bytes: [],
+        heuristics: [],
+        quotes: [],
+    }
+}
+
+/// Rewrites an anchored heuristic pattern starting with `(?m)^\s*` or `(?m)^[ \t]*`
+/// into an exact start-pinned `\A(?:...)` form, mirroring `detector_plan.go:94-123`.
+priv fn compile_anchored_form(pattern: str) -> (Option<CompiledRegex>, bool) {
+    let raw: [u8] = pattern
+    let lead_len: u64 = 0
+    let tab_only = false
+    if bytes_has_prefix(raw, b"(?m)^\\s*") {
+        lead_len = 8
+        tab_only = false
+    } else if bytes_has_prefix(raw, b"(?m)^[ \\t]*") {
+        lead_len = 11
+        tab_only = true
+    } else {
+        return (.None, false)
+    }
+    if lead_len >= raw.len() {
+        return (.None, false)
+    }
+    let rest = raw[lead_len..]
+    if bytes_has_prefix(rest, b"\\b")
+        || bytes_has_prefix(rest, b"\\B")
+        || bytes_has_prefix(rest, b"\\A")
+        || bytes_has_prefix(rest, b"\\z")
+        || bytes_has_prefix(rest, b"\\Z")
+    {
+        return (.None, false)
+    }
+    let buf = std.bytes.Bytes.with_capacity(rest.len() + 12)
+    buf.push_str("(?m)\\A(?:")
+    buf.push_bytes(rest)
+    buf.push_byte(')')
+    let rewritten = std.text.from_utf8_lossy(buf.view_of())
+    let compiled: Option<CompiledRegex> = (try compile_regex(rewritten)).ok()
+    (compiled, tab_only)
+}
+
+priv fn str_to_byte_vec(s: str) -> Vec<u8> {
+    let raw: [u8] = s
+    let out = Vec.with_capacity<u8>(raw.len())
+    for b in raw {
+        out.push(b)
+    }
+    out
+}
+
+priv fn compile_heuristics_for_def(lang: LanguageDef) -> Vec<CompiledHeuristic> {
+    let heuristics = Vec.with_capacity<CompiledHeuristic>(lang.heuristics.len())
+    for h in lang.heuristics {
+        if (try compile_regex(h.pattern)).ok() is .Some(re) {
+            let lits = Vec.with_capacity<Vec<u8>>(h.literals.len())
+            for l in h.literals {
+                lits.push(str_to_byte_vec(l))
+            }
+            let (anchored_re, anchored_tab_only) = if h.anchored {
+                compile_anchored_form(h.pattern)
+            } else {
+                (Option<CompiledRegex>.None, false)
+            }
+            heuristics.push(CompiledHeuristic {
+                re,
+                anchored_re,
+                anchored_tab_only,
+                literals: lits,
+                anchored: h.anchored,
+            })
+        }
+    }
+    heuristics
+}
+
+/// Compiles only heuristics + keyword bytes for shared-extension disambiguation without building a `Trie`.
+priv fn compile_detector_hint(lang: LanguageDef) -> DetectorHint {
+    let keyword_bytes = Vec.with_capacity<Vec<u8>>(lang.keywords.len())
+    for v in lang.keywords {
+        keyword_bytes.push(str_to_byte_vec(v))
+    }
+    let heuristics = compile_heuristics_for_def(lang)
+    DetectorHint {
+        has_keywords: lang.keywords.len() > 0,
+        keyword_bytes,
+        heuristics,
+    }
+}
+
+/// Compiles a `LanguageDef` into a runtime `LanguageFeature`, preserving Go's exact
+/// trie insertion order (`ref/scc/processor/processor.go:899-1047`).
+pub fn compile_language_feature(lang: LanguageDef, no_complexity: bool) -> LanguageFeature {
+    let token_trie = Trie.new()
+    let ml_trie = Trie.new()
+
+    let complexity_mask: u8 = 0
+    let sl_mask: u8 = 0
+    let ml_mask: u8 = 0
+    let str_mask: u8 = 0
+    let process_mask: u8 = 0
+
+    // 1. ComplexityChecks
+    complexity_mask = insert_tokens_with_case(
+        mut token_trie,
+        T_COMPLEXITY,
+        lang.complexity_checks.view_of(),
+        lang.case_insensitive,
+        !no_complexity,
+    )
+    if !no_complexity {
+        process_mask = process_mask | complexity_mask
+    }
+
+    // 2. ComplexityChecksPostfix (not case-expanded)
+    if !no_complexity {
+        for v in lang.complexity_checks_postfix {
+            let vb: [u8] = v
+            if vb.len() > 0 {
+                token_trie.insert(T_COMPLEXITY_POSTFIX, vb)
+                process_mask = process_mask | vb[0]
+            }
+        }
+    }
+
+    // 3. LineComment
+    sl_mask = insert_tokens_with_case(
+        mut token_trie,
+        T_SL_COMMENT,
+        lang.line_comment.view_of(),
+        lang.case_insensitive,
+        true,
+    )
+    process_mask = process_mask | sl_mask
+
+    // 4. MultiLine (not case-expanded)
+    for pair in lang.multi_line {
+        let ob: [u8] = pair.open
+        let cb: [u8] = pair.close
+        if ob.len() > 0 {
+            ml_mask = ml_mask | ob[0]
+            ml_trie.insert_close(T_ML_COMMENT, ob, cb)
+            token_trie.insert_close(T_ML_COMMENT, ob, cb)
+        }
+    }
+    process_mask = process_mask | ml_mask
+
+    // 5. Quotes (not case-expanded)
+    for q in lang.quotes {
+        let sb: [u8] = q.start
+        let eb: [u8] = q.end
+        if sb.len() > 0 {
+            str_mask = str_mask | sb[0]
+            token_trie.insert_close(T_STRING, sb, eb)
+        }
+    }
+    process_mask = process_mask | str_mask
+
+    // 6. CodeTokens
+    for v in lang.code_tokens {
+        let vb: [u8] = v
+        if vb.len() > 0 {
+            token_trie.insert(T_CODE, vb)
+            process_mask = process_mask | vb[0]
+        }
+    }
+
+    // 7. Heredoc
+    if lang.heredoc {
+        token_trie.insert(T_HEREDOC, b"<<")
+        process_mask = process_mask | '<'
+    }
+
+    let postfix_excludes = Vec.with_capacity<Vec<u8>>(lang.complexity_checks_postfix_excludes.len())
+    for v in lang.complexity_checks_postfix_excludes {
+        postfix_excludes.push(str_to_byte_vec(v))
+    }
+
+    let keyword_bytes = Vec.with_capacity<Vec<u8>>(lang.keywords.len())
+    for v in lang.keywords {
+        keyword_bytes.push(str_to_byte_vec(v))
+    }
+
+    let heuristics = compile_heuristics_for_def(lang)
+
+    let esc_bytes: [u8] = lang.escape
+    let escape: u8 = if esc_bytes.len() > 0 { esc_bytes[0] } else { '\\' }
+
+    let token_first = empty_token_first()
+    let stop_mask = empty_stop_mask()
+    if token_trie.nodes.len() > 0 {
+        let root = token_trie.nodes[0]
+        if root.edge_count == 255 {
+            let dt_idx = root.child[0].to_u64()
+            for i in 0u64..256 {
+                if token_trie.dense_tables[dt_idx][i] != 0 {
+                    token_first[i] = true
+                    stop_mask[i] = 1u8
+                }
+            }
+        } else {
+            let ec_u = root.edge_count.to_u64()
+            for k in 0u64..ec_u {
+                let idx = root.ch[k].to_u64()
+                token_first[idx] = true
+                stop_mask[idx] = 1u8
+            }
+        }
+    }
+
+    let has_special_quote = for q in lang.quotes {
+        if q.doc_string || q.ignore_escape || q.delimited {
+            break true
+        }
+    } else {
+        false
+    }
+    let has_doc_string = for q in lang.quotes {
+        if q.doc_string {
+            break true
+        }
+    } else {
+        false
+    }
+
+    let word_comments = for tok in lang.line_comment {
+        let tb: [u8] = tok
+        if tb.len() > 1 && is_ident_continue(tb[tb.len() - 1]) {
+            break true
+        }
+    } else {
+        false
+    }
+
+    LanguageFeature {
+        tokens: token_trie,
+        multi_line_comments: ml_trie,
+        multi_line: lang.multi_line.clone(),
+        line_comment: lang.line_comment.clone(),
+        nested: lang.nested_multi_line,
+        line_splice: lang.line_splice,
+        word_comments,
+        comment_is_word: lang.comment_is_word,
+        escape,
+        doubled_quote: lang.doubled_quote,
+        closer_escapes: str_to_byte_vec(lang.closer_escapes),
+        postfix_excludes,
+        complexity_check_mask: complexity_mask,
+        single_line_comment_mask: sl_mask,
+        multi_line_comment_mask: ml_mask,
+        string_check_mask: str_mask,
+        process_mask,
+        token_first,
+        stop_mask,
+        has_special_quote,
+        has_doc_string,
+        keywords: lang.keywords.clone(),
+        keyword_bytes,
+        heuristics,
+        quotes: lang.quotes.clone(),
+    }
+}

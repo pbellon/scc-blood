@@ -1,0 +1,40 @@
+[
+  {
+    "Name": "Python",
+    "Bytes": 11,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 1,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": "oneline.py",
+        "Extension": "py",
+        "Location": "ref/scc/examples/oneline.py",
+        "Symlocation": "",
+        "Bytes": 11,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  }
+]

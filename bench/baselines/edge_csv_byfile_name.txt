@@ -1,0 +1,44 @@
+Language,Provider,Filename,Lines,Code,Comments,Blanks,Complexity,Bytes,ULOC
+Python,bench/corpus_edge/ignores/.hidden_file.py,.hidden_file.py,2,1,1,0,0,32,0
+BASH,bench/corpus_edge/shebangs/bash_tool,bash_tool,7,4,2,1,1,100,0
+C,bench/corpus_edge/comments/c_edge.c,c_edge.c,27,19,6,2,8,629,0
+C++,bench/corpus_edge/strings/cpp_raw.cpp,cpp_raw.cpp,10,9,1,0,2,228,0
+Go,bench/corpus_edge/line_endings/crlf.go,crlf.go,9,7,1,1,2,130,0
+JavaScript,bench/corpus_edge/line_endings/crlf_no_eof_nl.js,crlf_no_eof_nl.js,5,3,1,1,0,76,0
+C#,bench/corpus_edge/strings/csharp_verbatim.cs,csharp_verbatim.cs,7,6,1,0,1,299,0
+Python,bench/corpus_edge/duplicates/dup_a.py,dup_a.py,7,6,1,0,2,161,0
+Python,bench/corpus_edge/duplicates/dup_b.py,dup_b.py,7,6,1,0,2,161,0
+Python,bench/corpus_edge/duplicates/sub/dup_c.py,dup_c.py,7,6,1,0,2,161,0
+Python,bench/corpus_edge/line_endings/empty.py,empty.py,0,0,0,0,0,0,0
+Go,bench/corpus_edge/special/generated_do_not_edit.go,generated_do_not_edit.go,7,5,1,1,0,140,0
+C#,bench/corpus_edge/special/generated_xml_tag.cs,generated_xml_tag.cs,6,5,1,0,0,122,0
+Go,bench/corpus_edge/comments/go_edge.go,go_edge.go,21,16,4,1,7,433,0
+Haskell,bench/corpus_edge/comments/haskell_nested.hs,haskell_nested.hs,17,10,5,2,4,378,0
+C Header,bench/corpus_edge/shared_ext/header_c.h,header_c.h,5,5,0,0,0,116,0
+C++ Header,bench/corpus_edge/shared_ext/header_cpp.h,header_cpp.h,9,9,0,0,0,128,0
+Objective C,bench/corpus_edge/shared_ext/header_objc.h,header_objc.h,5,5,0,0,0,130,0
+HTML,bench/corpus_edge/comments/html_edge.html,html_edge.html,11,7,4,0,0,220,0
+Go,bench/corpus_edge/ignores/.hidden_dir/inside_hidden.go,inside_hidden.go,2,2,0,0,0,30,0
+Python,bench/corpus_edge/ignores/keep.ignored.py,keep.ignored.py,2,1,1,0,0,28,0
+Python,bench/corpus_edge/ignores/nested/deep_skip/keep_me.py,keep_me.py,2,1,1,0,0,24,0
+Python,bench/corpus_edge/ignores/kept.py,kept.py,2,1,1,0,0,25,0
+Go,bench/corpus_edge/ignores/nested/local_keep.go,local_keep.go,2,2,0,0,0,28,0
+Python,bench/corpus_edge/ignores/nested/local_keep.ignored.py,local_keep.ignored.py,2,1,1,0,0,36,0
+Python,bench/corpus_edge/line_endings/lone_cr.py,lone_cr.py,1,0,1,0,0,78,0
+Lua,bench/corpus_edge/comments/lua_edge.lua,lua_edge.lua,19,12,7,0,5,375,0
+JavaScript,bench/corpus_edge/special/minified.js,minified.js,1,1,0,0,0,460,0
+Nix,bench/corpus_edge/strings/nix_indented.nix,nix_indented.nix,11,9,2,0,2,180,0
+Python,bench/corpus_edge/line_endings/one_line_no_nl.py,one_line_no_nl.py,1,1,0,0,0,6,0
+Python,bench/corpus_edge/line_endings/one_newline.py,one_newline.py,1,0,0,1,0,1,0
+Python,bench/corpus_edge/shebangs/py_tool,py_tool,6,3,2,1,1,110,0
+Python,bench/corpus_edge/comments/python_edge.py,python_edge.py,21,14,6,1,0,674,0
+Rust,bench/corpus_edge/comments/rust_nested.rs,rust_nested.rs,28,18,9,1,9,600,0
+Shell,bench/corpus_edge/shebangs/sh_tool,sh_tool,3,1,2,0,0,36,0
+Shell,bench/corpus_edge/comments/shell_edge.sh,shell_edge.sh,16,11,2,3,3,280,0
+Python,bench/corpus_edge/ignores/excluded_me/skip_via_flag.py,skip_via_flag.py,2,1,1,0,0,48,0
+SQL,bench/corpus_edge/comments/sql_edge.sql,sql_edge.sql,10,7,3,0,0,258,0
+Python,bench/corpus_edge/duplicates/unique.py,unique.py,7,6,1,0,2,173,0
+Python,bench/corpus_edge/line_endings/utf8_bom_multibyte.py,utf8_bom_multibyte.py,8,5,1,2,2,225,0
+C,bench/corpus_edge/line_endings/utf8_bom_only.c,utf8_bom_only.c,0,0,0,0,0,3,0
+C,bench/corpus_edge/line_endings/whitespace_no_nl.c,whitespace_no_nl.c,1,0,0,1,0,6,0
+Go,bench/corpus_edge/line_endings/whitespace_only.go,whitespace_only.go,3,0,0,3,0,13,0

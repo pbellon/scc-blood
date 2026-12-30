@@ -1,0 +1,791 @@
+/// SIMD-accelerated fast scanners for Python, HTML, Shell (BASH/Zsh/Korn Shell),
+/// plus the unified Pass 4B dispatcher (including No-Tokens JSON/Markdown).
+namespace scc_blood
+
+// ============================================================================
+// 9. Python Fast Scanner (`counters_python.go`, `#`, 10 quote forms, bulk docstrings)
+// ============================================================================
+
+@overflow(wrap)
+@inline(always)
+priv fn fast_colon_opens(content: [u8], index: u64) -> bool {
+    if index >= content.len() {
+        return false
+    }
+    let b = content[index]
+    b == ' ' || b == ':'
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn python_complexity_anchored(content: [u8], index: u64, floor: u64, b: u8) -> bool {
+    let prev = fast_byte_before(content, index, floor)
+    if b == 'f' {
+        if prev == 'i' {
+            if index >= floor + 3
+                && fast_word_starts_at(content, index - 3, floor)
+                && fast_eq3(content, index - 3, 'e', 'l', 'i')
+                && fast_c_opens(content, index + 1)
+            {
+                return true
+            }
+            return fast_word_starts_at(content, index - 1, floor) && fast_c_opens(content, index + 1)
+        }
+        return !fast_is_ident(prev) && fast_eq2(content, index + 1, 'o', 'r') && fast_c_opens(content, index + 3)
+    }
+    if b == 'w' {
+        if fast_is_ident(prev) {
+            return false
+        }
+        return (fast_eq4(content, index + 1, 'h', 'i', 'l', 'e') && fast_c_opens(content, index + 5))
+            || (fast_eq3(content, index + 1, 'i', 't', 'h') && fast_space_opens(content, index + 4))
+    }
+    if b == 'l' {
+        return prev == 'e'
+            && fast_word_starts_at(content, index - 1, floor)
+            && fast_eq2(content, index + 1, 's', 'e')
+            && fast_colon_opens(content, index + 3)
+    }
+    if b == 'h' {
+        return prev == 'c'
+            && index >= floor + 4
+            && fast_word_starts_at(content, index - 4, floor)
+            && fast_eq4(content, index - 4, 'm', 'a', 't', 'c')
+            && fast_c_opens(content, index + 1)
+    }
+    if b == 'y' {
+        if prev == 'r' {
+            return index >= floor + 2
+                && fast_word_starts_at(content, index - 2, floor)
+                && content[index - 2] == 't'
+                && fast_colon_opens(content, index + 1)
+        }
+        if prev == 'l' {
+            return index >= floor + 6
+                && fast_word_starts_at(content, index - 6, floor)
+                && fast_eq6(content, index - 6, 'f', 'i', 'n', 'a', 'l', 'l')
+                && fast_colon_opens(content, index + 1)
+        }
+        return false
+    }
+    if b == 'x' {
+        return prev == 'e'
+            && fast_word_starts_at(content, index - 1, floor)
+            && fast_eq4(content, index + 1, 'c', 'e', 'p', 't')
+            && fast_colon_opens(content, index + 5)
+    }
+    if b == 'd' {
+        return prev == 'n'
+            && index >= floor + 2
+            && fast_word_starts_at(content, index - 2, floor)
+            && content[index - 2] == 'a'
+            && fast_c_opens(content, index + 1)
+    }
+    if b == 'o' {
+        return !fast_is_ident(prev)
+            && index + 1 < content.len()
+            && content[index + 1] == 'r'
+            && fast_c_opens(content, index + 2)
+    }
+    false
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn python_complexity_line_start(content: [u8], index: u64, b: u8) -> bool {
+    if b == 'f' {
+        fast_eq2(content, index + 1, 'o', 'r') && fast_c_opens(content, index + 3)
+    } else if b == 'w' {
+        (fast_eq4(content, index + 1, 'h', 'i', 'l', 'e') && fast_c_opens(content, index + 5))
+            || (fast_eq3(content, index + 1, 'i', 't', 'h') && fast_space_opens(content, index + 4))
+    } else if b == 'o' {
+        index + 1 < content.len() && content[index + 1] == 'r' && fast_c_opens(content, index + 2)
+    } else {
+        false
+    }
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn python_triple_at(content: [u8], index: u64) -> bool {
+    index + 2 < content.len() && content[index + 1] == content[index] && content[index + 2] == content[index]
+}
+
+/// Exact port of `pythonStringOpen` (`counters_python.go:403-435`), preserving the
+/// `r"""`/`r'''` cursor-on-first-quote quirk vs `f"""`/`"""` cursor-on-third-quote.
+@overflow(wrap)
+@inline(always)
+priv fn python_string_open(content: [u8], index: u64, floor: u64) -> (u64, InlineCloser, bool, bool) {
+    let quote = content[index]
+    let triple = python_triple_at(content, index)
+    let single_c = inline_closer_1(quote)
+    let triple_c = inline_closer_repeat(quote, 3u8)
+    let prev = fast_byte_before(content, index, floor)
+    if prev == 'r' {
+        if triple {
+            return (index, triple_c, true, true)
+        }
+        return (index, single_c, true, false)
+    }
+    if prev == 'f' && triple {
+        return (index + 2, triple_c, true, true)
+    }
+    if triple {
+        return (index + 2, triple_c, true, true)
+    }
+    (index, single_c, false, false)
+}
+
+@overflow(wrap)
+priv fn python_docstring_closes(content: [u8], from: u64, end_point: u64) -> u8 {
+    let j = from
+    let n = content.len()
+    while j <= end_point && j < n {
+        let b = content[j]
+        if b == '\n' {
+            return S_COMMENT
+        }
+        if !is_ws_byte(b) {
+            return S_CODE
+        }
+        j += 1
+    }
+    S_CODE
+}
+
+/// Bulk SIMD docstring jumper (`std.bytes.find` + `std.bytes.count_byte`, `counters_python.go:452-502`).
+@overflow(wrap)
+priv fn python_docstring_state(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    floor: u64,
+    closer: InlineCloser,
+    mut tally: FastTally,
+    mut job: FileJob,
+) -> (u64, u8) {
+    if start_index >= end_point {
+        return (start_index, S_DOC_STRING)
+    }
+    let clen = closer.len.to_u64()
+    let cslice = closer.buf[..clen]
+    let newlines: i64 = 0
+    let i = start_index
+    while i < end_point {
+        let at = std.bytes.find(content, i, end_point, cslice)
+        if at == end_point || at + clen > end_point {
+            break
+        }
+        newlines += std.bytes.count_byte(content[i..at], '\n').to_i64()
+        if fast_byte_before(content, at, floor) != '\\' {
+            let _ = fast_bulk_lines(mut tally, mut job, S_DOC_STRING, newlines)
+            return (at, python_docstring_closes(content, at + clen, end_point))
+        }
+        i = at + 1
+    }
+    let total_nl = std.bytes.count_byte(content[start_index..end_point], '\n').to_i64()
+    fast_comment_runs_out(content, start_index, end_point, S_DOC_STRING, total_nl, mut tally, mut job)
+}
+
+@overflow(wrap)
+priv fn python_code_state(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    floor: u64,
+    lut: [u8; 16],
+    disable_binary: bool,
+    mut tally: FastTally,
+) -> (u64, u8, InlineCloser, bool) {
+    let empty_c = InlineCloser { buf: [0u8; 24], len: 0u8 }
+    let i = start_index
+    while i < end_point {
+        let at = std.bytes.find_stop_nibble(content, i, end_point, lut, HI_NIBBLE_LUT)
+        if at >= end_point {
+            break
+        }
+        i = at
+        let cur = content[i]
+        if cur == '\n' {
+            let next = fast_skip_blank_run(content, i, end_point)
+            let nb = if next < end_point { content[next] } else { 0u8 }
+            if next + 1 >= end_point || lut_contains(LUT_PY_NOCOMP, nb) || nb == 'r' || nb == 'f' {
+                return (i, S_CODE, empty_c, false)
+            }
+            tally.lines += 1
+            tally.code += 1
+            i = next
+            continue
+        }
+        if cur == '"' || cur == '\'' {
+            let (at_open, closer, ignore_esc, _) = python_string_open(content, i, floor)
+            if fast_byte_before(content, at_open, floor) == '\\' {
+                i = at_open + 1
+                continue
+            }
+            let (close_at, st) = fast_inline_string_closer(content, at_open, end_point, floor, closer, ignore_esc)
+            if st == S_STRING {
+                return (close_at, S_STRING, closer, ignore_esc)
+            }
+            i = close_at + 1
+            continue
+        }
+        if cur == '#' {
+            return (i, S_COMMENT_CODE, empty_c, false)
+        }
+        if cur == 0u8 {
+            if is_binary_at(i, cur, disable_binary) {
+                tally.binary = true
+                return (i, S_CODE, empty_c, false)
+            }
+            i += 1
+            continue
+        }
+        if python_complexity_anchored(content, i, floor, cur) {
+            tally.complexity += 1
+        }
+        i += 1
+    }
+    let out_i = if start_index < end_point { end_point - 1 } else { start_index }
+    (out_i, S_CODE, empty_c, false)
+}
+
+@overflow(wrap)
+priv fn count_loop_python(
+    mut job: FileJob,
+    content: [u8],
+    bom_skip: u64,
+    end_point: u64,
+    cfg: Config,
+) -> bool {
+    let lut = if cfg.no_complexity { LUT_PY_NOCOMP } else { LUT_PY_FULL }
+    let no_comp = cfg.no_complexity
+    let disable_bin = cfg.disable_check_binary
+    let total = content.len()
+    let tally = FastTally {
+        ignore_header_comments: cfg.ignore_header_comments,
+        track_header_ranges: cfg.uloc_mode || cfg.max_mean,
+    }
+    let state = S_BLANK
+    let end_quote = inline_closer_1('"')
+    let ignore_esc = false
+
+    let index = bom_skip
+    while index < total {
+        let cur = content[index]
+        if index < end_point && is_blank_run_byte(cur) {
+            index = fast_skip_blank_run(content, index, end_point)
+            cur = content[index]
+        }
+        if !is_ws_byte(cur) {
+            if state == S_CODE {
+                let (ni, ns, c, raw) = python_code_state(content, index, end_point, bom_skip, lut, disable_bin, mut tally)
+                index = ni
+                state = ns
+                if c.len > 0 {
+                    end_quote = c
+                    ignore_esc = raw
+                }
+            } else if state == S_STRING {
+                let (ni, ns) = fast_string_state_closer(content, index, end_point, bom_skip, end_quote, ignore_esc)
+                index = ni
+                state = ns
+            } else if state == S_DOC_STRING {
+                let (ni, ns) = python_docstring_state(content, index, end_point, bom_skip, end_quote, mut tally, mut job)
+                index = ni
+                state = ns
+            } else if state == S_COMMENT || state == S_COMMENT_CODE {
+                index = fast_line_comment_jump(content, index, end_point)
+            } else {
+                // S_BLANK / S_MULTICOMMENT_BLANK
+                state = S_CODE
+                if lut_contains(lut, cur) || cur == 'r' || cur == 'f' {
+                    if cur == '#' {
+                        state = S_COMMENT
+                    } else if cur == '"' || cur == '\'' {
+                        let (at_open, c, raw, is_doc) = python_string_open(content, index, bom_skip)
+                        index = at_open
+                        end_quote = c
+                        ignore_esc = raw
+                        state = if is_doc { S_DOC_STRING } else { S_STRING }
+                    } else if cur == 'r' || cur == 'f' {
+                        let opened_pref = false
+                        if index + 1 < total && (content[index + 1] == '"' || content[index + 1] == '\'') {
+                            if cur == 'r' || python_triple_at(content, index + 1) {
+                                let (at_open, c, raw, is_doc) = python_string_open(content, index + 1, bom_skip)
+                                index = at_open
+                                end_quote = c
+                                ignore_esc = raw
+                                state = if is_doc { S_DOC_STRING } else { S_STRING }
+                                opened_pref = true
+                            }
+                        }
+                        if !opened_pref && !no_comp && python_complexity_line_start(content, index, cur) {
+                            tally.complexity += 1
+                        }
+                    } else if !no_comp && python_complexity_line_start(content, index, cur) {
+                        tally.complexity += 1
+                    }
+                }
+                if state == S_CODE && index + 1 < end_point {
+                    let (ni, ns, c, raw) = python_code_state(content, index + 1, end_point, bom_skip, lut, disable_bin, mut tally)
+                    index = ni
+                    state = ns
+                    if c.len > 0 {
+                        end_quote = c
+                        ignore_esc = raw
+                    }
+                }
+            }
+            if index >= total {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            if index < 10000 && tally.binary {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            cur = content[index]
+        }
+        if cur == '\n' || index >= end_point {
+            state = fast_finish_line(content, index, state, false, false, mut tally, mut job)
+        }
+        index += 1
+    }
+    fast_tally_flush(tally, mut job)
+    true
+}
+
+// ============================================================================
+// 10. HTML Fast Scanner (bonus over Go; 250 files in `large_6k`; 4 stop bytes!)
+// ============================================================================
+
+@overflow(wrap)
+priv fn html_code_state(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    floor: u64,
+    disable_binary: bool,
+    mut tally: FastTally,
+) -> (u64, u8) {
+    let i = start_index
+    while i < end_point {
+        let at = std.bytes.find_stop_nibble(content, i, end_point, LUT_HTML_ONLY, HI_NIBBLE_LUT)
+        if at >= end_point {
+            break
+        }
+        i = at
+        let cur = content[i]
+        if cur == '\n' {
+            let next = fast_skip_blank_run(content, i, end_point)
+            if next + 1 >= end_point || lut_contains(LUT_HTML_ONLY, content[next]) {
+                return (i, S_CODE)
+            }
+            tally.lines += 1
+            tally.code += 1
+            i = next
+            continue
+        }
+        if cur == '"' {
+            if fast_byte_before(content, i, floor) != '\\' {
+                let (close_at, st) = fast_inline_string_1(content, i, end_point, floor, '"', false)
+                if st == S_STRING {
+                    return (close_at, S_STRING)
+                }
+                i = close_at + 1
+                continue
+            }
+            i += 1
+            continue
+        }
+        if cur == '<' {
+            if fast_eq3(content, i + 1, '!', '-', '-') {
+                return (i + 3, S_MULTICOMMENT_CODE)
+            }
+            i += 1
+            continue
+        }
+        if is_binary_at(i, cur, disable_binary) {
+            tally.binary = true
+            return (i, S_CODE)
+        }
+        i += 1
+    }
+    let out_i = if start_index < end_point { end_point - 1 } else { start_index }
+    (out_i, S_CODE)
+}
+
+@overflow(wrap)
+priv fn count_loop_html(
+    mut job: FileJob,
+    content: [u8],
+    bom_skip: u64,
+    end_point: u64,
+    cfg: Config,
+) -> bool {
+    let disable_bin = cfg.disable_check_binary
+    let total = content.len()
+    let tally = FastTally {
+        ignore_header_comments: cfg.ignore_header_comments,
+        track_header_ranges: cfg.uloc_mode || cfg.max_mean,
+    }
+    let state = S_BLANK
+
+    let index = bom_skip
+    while index < total {
+        let cur = content[index]
+        if index < end_point && is_blank_run_byte(cur) {
+            index = fast_skip_blank_run(content, index, end_point)
+            cur = content[index]
+        }
+        if !is_ws_byte(cur) {
+            if state == S_CODE {
+                let (ni, ns) = html_code_state(content, index, end_point, bom_skip, disable_bin, mut tally)
+                index = ni
+                state = ns
+            } else if state == S_STRING {
+                let (ni, ns) = fast_string_state_1(content, index, end_point, bom_skip, '"', false)
+                index = ni
+                state = ns
+            } else if state == S_MULTICOMMENT || state == S_MULTICOMMENT_CODE {
+                let (ni, ns) = fast_comment_state(content, index, end_point, state, b"-->", mut tally, mut job)
+                index = ni
+                state = ns
+            } else {
+                state = S_CODE
+                if cur == '<' && fast_eq3(content, index + 1, '!', '-', '-') {
+                    index += 3
+                    state = S_MULTICOMMENT
+                } else if cur == '"' {
+                    state = S_STRING
+                }
+                if state == S_CODE && index + 1 < end_point {
+                    let (ni, ns) = html_code_state(content, index + 1, end_point, bom_skip, disable_bin, mut tally)
+                    index = ni
+                    state = ns
+                }
+            }
+            if index >= total {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            if index < 10000 && tally.binary {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            cur = content[index]
+        }
+        if cur == '\n' || index >= end_point {
+            state = fast_finish_line(content, index, state, false, false, mut tally, mut job)
+        }
+        index += 1
+    }
+    fast_tally_flush(tally, mut job)
+    true
+}
+
+// ============================================================================
+// 11. Shell / BASH / Zsh / Korn Shell Fast Scanner (bonus over Go; `#` + `<<` heredoc)
+// ============================================================================
+
+@overflow(wrap)
+priv fn shell_heredoc_state(
+    content: [u8],
+    index: u64,
+    end_point: u64,
+    closer: [u8],
+) -> (u64, u8) {
+    let word = closer[1..]
+    let tabs = false
+    if word.len() > 0 && word[0] == '\t' {
+        word = word[1..]
+        tabs = true
+    }
+    if heredoc_closes_at(content, index, word, tabs) {
+        return (index + word.len() - 1, S_CODE)
+    }
+    let stop = if index < end_point {
+        let nl = std.bytes.find_byte(content, index, end_point, '\n')
+        if nl < end_point { nl } else { end_point - 1 }
+    } else {
+        index
+    }
+    (stop, S_STRING)
+}
+
+@overflow(wrap)
+priv fn shell_code_state(
+    content: [u8],
+    start_index: u64,
+    end_point: u64,
+    floor: u64,
+    lut: [u8; 16],
+    disable_binary: bool,
+    mut tally: FastTally,
+    mut heredoc_buf: Vec<u8>,
+) -> (u64, u8, u8, bool) {
+    // Returns `(new_idx, new_state, quote_byte_if_plain, opened_heredoc)`.
+    let i = start_index
+    while i < end_point {
+        let at = std.bytes.find_stop_nibble(content, i, end_point, lut, HI_NIBBLE_LUT)
+        if at >= end_point {
+            break
+        }
+        i = at
+        let cur = content[i]
+        if cur == '\n' {
+            let next = fast_skip_blank_run(content, i, end_point)
+            if next + 1 >= end_point || lut_contains(LUT_SH_NOCOMP, content[next]) {
+                return (i, S_CODE, 0u8, false)
+            }
+            tally.lines += 1
+            tally.code += 1
+            i = next
+            continue
+        }
+        if cur == '"' || cur == '\'' {
+            if fast_byte_before(content, i, floor) != '\\' {
+                let (close_at, st) = fast_inline_string_1(content, i, end_point, floor, cur, false)
+                if st == S_STRING {
+                    return (close_at, S_STRING, cur, false)
+                }
+                i = close_at + 1
+                continue
+            }
+            i += 1
+            continue
+        }
+        if cur == '#' {
+            return (i, S_COMMENT_CODE, 0u8, false)
+        }
+        if cur == '<' {
+            if i + 1 < content.len() && content[i + 1] == '<' {
+                if heredoc_closer(content, i + 2) is .Some((closer, last)) {
+                    set_vec_bytes(mut heredoc_buf, closer.view_of())
+                    return (last, S_STRING, 0u8, true)
+                }
+                i += 2
+                continue
+            }
+            i += 1
+            continue
+        }
+        if cur == 0u8 {
+            if is_binary_at(i, cur, disable_binary) {
+                tally.binary = true
+                return (i, S_CODE, 0u8, false)
+            }
+            i += 1
+            continue
+        }
+        if basic_space_complexity_anchored(content, i, floor, cur) {
+            tally.complexity += 1
+        }
+        i += 1
+    }
+    let out_i = if start_index < end_point { end_point - 1 } else { start_index }
+    (out_i, S_CODE, 0u8, false)
+}
+
+@overflow(wrap)
+priv fn count_loop_shell(
+    mut job: FileJob,
+    content: [u8],
+    bom_skip: u64,
+    end_point: u64,
+    cfg: Config,
+) -> bool {
+    let lut = if cfg.no_complexity { LUT_SH_NOCOMP } else { LUT_SH_FULL }
+    let no_comp = cfg.no_complexity
+    let disable_bin = cfg.disable_check_binary
+    let total = content.len()
+    let tally = FastTally {
+        ignore_header_comments: cfg.ignore_header_comments,
+        track_header_ranges: cfg.uloc_mode || cfg.max_mean,
+    }
+    let state = S_BLANK
+    let end_quote: u8 = '"'
+    let in_heredoc = false
+    let heredoc_buf: Vec<u8> = []
+
+    let index = bom_skip
+    while index < total {
+        let cur = content[index]
+        if index < end_point && is_blank_run_byte(cur) {
+            index = fast_skip_blank_run(content, index, end_point)
+            cur = content[index]
+        }
+        if !is_ws_byte(cur) {
+            if state == S_CODE {
+                let (ni, ns, q, hd) = shell_code_state(
+                    content, index, end_point, bom_skip, lut, disable_bin, mut tally, mut heredoc_buf
+                )
+                index = ni
+                state = ns
+                if hd {
+                    in_heredoc = true
+                } else if q != 0u8 {
+                    end_quote = q
+                    in_heredoc = false
+                }
+            } else if state == S_STRING {
+                let (ni, ns) = if in_heredoc {
+                    shell_heredoc_state(content, index, end_point, heredoc_buf.view_of())
+                } else {
+                    fast_string_state_1(content, index, end_point, bom_skip, end_quote, false)
+                }
+                index = ni
+                state = ns
+            } else if state == S_COMMENT || state == S_COMMENT_CODE {
+                index = fast_line_comment_jump(content, index, end_point)
+            } else {
+                state = S_CODE
+                if lut_contains(lut, cur) {
+                    if cur == '#' {
+                        state = S_COMMENT
+                    } else if cur == '"' || cur == '\'' {
+                        end_quote = cur
+                        in_heredoc = false
+                        state = S_STRING
+                    } else if cur == '<' {
+                        if index + 1 < total && content[index + 1] == '<' {
+                            if heredoc_closer(content, index + 2) is .Some((closer, last)) {
+                                set_vec_bytes(mut heredoc_buf, closer.view_of())
+                                index = last
+                                in_heredoc = true
+                                state = S_STRING
+                            } else {
+                                index += 1
+                            }
+                        }
+                    } else if !no_comp && basic_space_complexity_line_start(content, index, cur) {
+                        tally.complexity += 1
+                    }
+                }
+                if state == S_CODE && index + 1 < end_point {
+                    let (ni, ns, q, hd) = shell_code_state(
+                        content, index + 1, end_point, bom_skip, lut, disable_bin, mut tally, mut heredoc_buf
+                    )
+                    index = ni
+                    state = ns
+                    if hd {
+                        in_heredoc = true
+                    } else if q != 0u8 {
+                        end_quote = q
+                        in_heredoc = false
+                    }
+                }
+            }
+            if index >= total {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            if index < 10000 && tally.binary {
+                fast_tally_flush(tally, mut job)
+                return false
+            }
+            cur = content[index]
+        }
+        if cur == '\n' || index >= end_point {
+            state = fast_finish_line(content, index, state, false, false, mut tally, mut job)
+        }
+        index += 1
+    }
+    fast_tally_flush(tally, mut job)
+    true
+}
+
+// ============================================================================
+// Unified Fast-Scanner Eligibility & Dispatch (`#41` §1)
+// ============================================================================
+
+/// Returns `true` iff `lang` has a built-in zero-Trie fast scanner (or built-in no-tokens scanner).
+priv fn has_fast_counter(lang: str) -> bool {
+    lang == "Go"
+        || lang == "Rust"
+        || lang == "JavaScript"
+        || lang == "TypeScript"
+        || lang == "Python"
+        || lang == "C"
+        || lang == "C Header"
+        || lang == "C++"
+        || lang == "C++ Header"
+        || lang == "Java"
+        || lang == "C#"
+        || lang == "HTML"
+        || lang == "CSS"
+        || lang == "JSON"
+        || lang == "Markdown"
+        || lang == "Shell"
+        || lang == "BASH"
+        || lang == "Zsh"
+        || lang == "Korn Shell"
+}
+
+/// Reports whether fast scanners are eligible for this run (enabled under `-d` with
+/// `enable_divergences = !cfg.no_duplicates`, standing down on `--no-per-language-counters`,
+/// `--languages-file` overrides, `--cognitive`, `--trace`, `--no-large`, or diagnostics).
+@inline(always)
+priv fn fast_counter_eligible(cfg: Config, custom_overridden: bool, diag: CountDiagnostics) -> bool {
+    !cfg.generic_counter_only
+        && !custom_overridden
+        && !cfg.cognitive
+        && !cfg.trace
+        && !cfg.no_large
+        && !diag.classify_content
+        && !diag.track_complexity_lines
+}
+
+/// Attempts to count `content` via a specialized fast scanner.
+/// Returns `.Some(completed)` if dispatched, or `.None` to fall back to `count_loop_generic`.
+priv fn try_run_fast_counter(
+    mut job: FileJob,
+    content: [u8],
+    bom_skip: u64,
+    end_point: u64,
+    cfg: Config,
+    enable_divergences: bool,
+) -> Option<bool> {
+    let lang = job.language
+    if lang == "Go" {
+        return .Some(count_loop_go(mut job, content, bom_skip, end_point, cfg))
+    }
+    if lang == "Rust" {
+        return .Some(count_loop_rust(mut job, content, bom_skip, end_point, cfg, enable_divergences))
+    }
+    if lang == "JavaScript" {
+        return .Some(count_loop_ecma(mut job, content, bom_skip, end_point, cfg, false, enable_divergences))
+    }
+    if lang == "TypeScript" {
+        return .Some(count_loop_ecma(mut job, content, bom_skip, end_point, cfg, true, enable_divergences))
+    }
+    if lang == "Python" {
+        return .Some(count_loop_python(mut job, content, bom_skip, end_point, cfg))
+    }
+    if lang == "C" || lang == "C Header" {
+        return .Some(count_loop_c(mut job, content, bom_skip, end_point, cfg))
+    }
+    if lang == "C++" || lang == "C++ Header" {
+        return .Some(count_loop_cpp(mut job, content, bom_skip, end_point, cfg))
+    }
+    if lang == "HTML" {
+        return .Some(count_loop_html(mut job, content, bom_skip, end_point, cfg))
+    }
+    if lang == "CSS" {
+        return .Some(count_loop_css(mut job, content, bom_skip, end_point, cfg))
+    }
+    if lang == "JSON" || lang == "Markdown" {
+        return .Some(count_loop_no_tokens(mut job, content, bom_skip, end_point, cfg.disable_check_binary))
+    }
+    if lang == "Java" {
+        return .Some(count_loop_java(mut job, content, bom_skip, end_point, cfg))
+    }
+    if lang == "C#" {
+        return .Some(count_loop_csharp(mut job, content, bom_skip, end_point, cfg))
+    }
+    if lang == "Shell" || lang == "BASH" || lang == "Zsh" || lang == "Korn Shell" {
+        return .Some(count_loop_shell(mut job, content, bom_skip, end_point, cfg))
+    }
+    .None
+}

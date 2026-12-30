@@ -1,0 +1,122 @@
+[
+  {
+    "Name": "Coq",
+    "Bytes": 4287,
+    "CodeBytes": 0,
+    "Lines": 168,
+    "Code": 141,
+    "Comment": 9,
+    "Blank": 18,
+    "Complexity": 5,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Coq",
+        "PossibleLanguages": [
+          "Coq",
+          "V",
+          "Verilog"
+        ],
+        "Filename": "Qabs.v",
+        "Extension": "v",
+        "Location": "ref/scc/examples/shared_extension/coq/Qabs.v",
+        "Symlocation": "",
+        "Bytes": 4287,
+        "Lines": 168,
+        "Code": 141,
+        "Comment": 9,
+        "Blank": 18,
+        "Complexity": 5,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "V",
+    "Bytes": 2513,
+    "CodeBytes": 0,
+    "Lines": 73,
+    "Code": 35,
+    "Comment": 30,
+    "Blank": 8,
+    "Complexity": 3,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "V",
+        "PossibleLanguages": [
+          "Coq",
+          "V",
+          "Verilog"
+        ],
+        "Filename": "users.v",
+        "Extension": "v",
+        "Location": "ref/scc/examples/shared_extension/vlang/users.v",
+        "Symlocation": "",
+        "Bytes": 2513,
+        "Lines": 73,
+        "Code": 35,
+        "Comment": 30,
+        "Blank": 8,
+        "Complexity": 3,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Verilog",
+    "Bytes": 2341,
+    "CodeBytes": 0,
+    "Lines": 79,
+    "Code": 51,
+    "Comment": 21,
+    "Blank": 7,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Verilog",
+        "PossibleLanguages": [
+          "Coq",
+          "V",
+          "Verilog"
+        ],
+        "Filename": "button_debounce.v",
+        "Extension": "v",
+        "Location": "ref/scc/examples/shared_extension/verilog/button_debounce.v",
+        "Symlocation": "",
+        "Bytes": 2341,
+        "Lines": 79,
+        "Code": 51,
+        "Comment": 21,
+        "Blank": 7,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  }
+]

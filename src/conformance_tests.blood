@@ -1,0 +1,997 @@
+/// Native Blood 68/68 Go-oracle conformance suite against `bench/baselines/`.
+/// Runs `run_cli` in-process under `std.sys.Host` + `std.sys.Stdio.Capture` + `std.tasks.PoolTasks`
+/// with pinned `LANG=en_US.UTF-8` and isolated `SCC_CONFIG_PATH`, mirroring `bench/verify_parity.py`.
+namespace scc_blood
+
+@derive(std.Json)
+priv struct ManifestCase {
+    case_id: str
+    args: Vec<str>
+    kind: str
+    dedup_nondeterministic: bool
+    baseline_file: str
+}
+
+@derive(std.Json)
+priv struct ManifestDoc {
+    case_count: u64
+    cases: Vec<ManifestCase>
+}
+
+priv struct ParsedFileJob {
+    keys: Vec<str>
+    language: str
+    possible_languages: Vec<str>
+    filename: str
+    extension: str
+    location: str
+    symlocation: str
+    bytes: i64
+    lines: i64
+    code: i64
+    comment: i64
+    blank: i64
+    complexity: i64
+    cognitive: i64
+    has_cognitive: bool
+    weighted_complexity: f64
+    binary: bool
+    minified: bool
+    generated: bool
+    end_point: i64
+    uloc: i64
+}
+
+priv struct ParsedLangSummary {
+    keys: Vec<str>
+    name: str
+    bytes: i64
+    code_bytes: i64
+    lines: i64
+    code: i64
+    comment: i64
+    blank: i64
+    complexity: i64
+    cognitive: i64
+    has_cognitive: bool
+    count: i64
+    weighted_complexity: f64
+    files: Vec<ParsedFileJob>
+    has_line_length: bool
+    line_length: Vec<i64>
+    uloc: i64
+    code_percent: Option<f64>
+    comment_percent: Option<f64>
+    blank_percent: Option<f64>
+    line_percent: Option<f64>
+    complexity_percent: Option<f64>
+    byte_percent: Option<f64>
+    file_percent: Option<f64>
+}
+
+priv struct ParsedJson2 {
+    keys: Vec<str>
+    summaries: Vec<ParsedLangSummary>
+    estimated_cost: f64
+    estimated_schedule_months: f64
+    estimated_people: f64
+    llm_cost: Option<f64>
+    llm_in_tokens: Option<f64>
+    llm_out_tokens: Option<f64>
+    llm_gen_secs: Option<f64>
+    llm_review_hours: Option<f64>
+    llm_preset: Option<str>
+    llm_avg_cx_mult: Option<f64>
+    llm_cycles: Option<f64>
+}
+
+priv fn conf_floats_close(a: f64, b: f64, rel_tol: f64, abs_tol: f64) -> bool {
+    if a != a || b != b {
+        return false
+    }
+    let diff = if a >= b { a - b } else { b - a }
+    let aa = if a >= 0.0 { a } else { -a }
+    let bb = if b >= 0.0 { b } else { -b }
+    let scale = if aa >= bb { aa } else { bb }
+    let limit = if rel_tol * scale >= abs_tol { rel_tol * scale } else { abs_tol }
+    diff <= limit
+}
+
+priv fn conf_opt_floats_close(a: Option<f64>, b: Option<f64>, rel_tol: f64, abs_tol: f64) -> bool {
+    match a {
+        .None => b is .None,
+        .Some(av) => {
+            if b is .Some(bv) {
+                conf_floats_close(av, bv, rel_tol, abs_tol)
+            } else {
+                false
+            }
+        },
+    }
+}
+
+priv fn parse_json_file_job(c: std.json.Cursor) -> ParsedFileJob fails { std.json.Bad } {
+    let cur = c
+    let out = ParsedFileJob {
+        keys: [],
+        language: "",
+        possible_languages: [],
+        filename: "",
+        extension: "",
+        location: "",
+        symlocation: "",
+        bytes: 0,
+        lines: 0,
+        code: 0,
+        comment: 0,
+        blank: 0,
+        complexity: 0,
+        cognitive: 0,
+        has_cognitive: false,
+        weighted_complexity: 0.0,
+        binary: false,
+        minified: false,
+        generated: false,
+        end_point: 0,
+        uloc: 0,
+    }
+    loop () {
+        let .Some(f) = cur.next_field()? else {
+            break
+        }
+        let k = f.key_str()?
+        out.keys.push(k.clone())
+        let v = f.value
+        if k == "Language" {
+            out.language = v.as_str()?
+        } else if k == "PossibleLanguages" {
+            let ac = v
+            if ac.kind()? is .Array {
+                loop () {
+                    let .Some(el) = ac.next_elem()? else {
+                        break
+                    }
+                    out.possible_languages.push(el.as_str()?)
+                }
+            }
+        } else if k == "Filename" {
+            out.filename = v.as_str()?
+        } else if k == "Extension" {
+            out.extension = v.as_str()?
+        } else if k == "Location" {
+            out.location = v.as_str()?
+        } else if k == "Symlocation" {
+            out.symlocation = v.as_str()?
+        } else if k == "Bytes" {
+            out.bytes = v.as_i64()?
+        } else if k == "Lines" {
+            out.lines = v.as_i64()?
+        } else if k == "Code" {
+            out.code = v.as_i64()?
+        } else if k == "Comment" {
+            out.comment = v.as_i64()?
+        } else if k == "Blank" {
+            out.blank = v.as_i64()?
+        } else if k == "Complexity" {
+            out.complexity = v.as_i64()?
+        } else if k == "Cognitive" {
+            out.cognitive = v.as_i64()?
+            out.has_cognitive = true
+        } else if k == "WeightedComplexity" {
+            out.weighted_complexity = v.as_f64()?
+        } else if k == "Binary" {
+            out.binary = v.as_bool()?
+        } else if k == "Minified" {
+            out.minified = v.as_bool()?
+        } else if k == "Generated" {
+            out.generated = v.as_bool()?
+        } else if k == "EndPoint" {
+            out.end_point = v.as_i64()?
+        } else if k == "Uloc" {
+            out.uloc = v.as_i64()?
+        }
+    }
+    out.keys.sort()
+    out.possible_languages.sort()
+    out
+}
+
+priv fn parse_json_lang_summary(c: std.json.Cursor) -> ParsedLangSummary fails { std.json.Bad } {
+    let cur = c
+    let out = ParsedLangSummary {
+        keys: [],
+        name: "",
+        bytes: 0,
+        code_bytes: 0,
+        lines: 0,
+        code: 0,
+        comment: 0,
+        blank: 0,
+        complexity: 0,
+        cognitive: 0,
+        has_cognitive: false,
+        count: 0,
+        weighted_complexity: 0.0,
+        files: [],
+        has_line_length: false,
+        line_length: [],
+        uloc: 0,
+        code_percent: .None,
+        comment_percent: .None,
+        blank_percent: .None,
+        line_percent: .None,
+        complexity_percent: .None,
+        byte_percent: .None,
+        file_percent: .None,
+    }
+    loop () {
+        let .Some(f) = cur.next_field()? else {
+            break
+        }
+        let k = f.key_str()?
+        out.keys.push(k.clone())
+        let v = f.value
+        if k == "Name" {
+            out.name = v.as_str()?
+        } else if k == "Bytes" {
+            out.bytes = v.as_i64()?
+        } else if k == "CodeBytes" {
+            out.code_bytes = v.as_i64()?
+        } else if k == "Lines" {
+            out.lines = v.as_i64()?
+        } else if k == "Code" {
+            out.code = v.as_i64()?
+        } else if k == "Comment" {
+            out.comment = v.as_i64()?
+        } else if k == "Blank" {
+            out.blank = v.as_i64()?
+        } else if k == "Complexity" {
+            out.complexity = v.as_i64()?
+        } else if k == "Cognitive" {
+            out.cognitive = v.as_i64()?
+            out.has_cognitive = true
+        } else if k == "Count" {
+            out.count = v.as_i64()?
+        } else if k == "WeightedComplexity" {
+            out.weighted_complexity = v.as_f64()?
+        } else if k == "Files" {
+            let ac = v
+            if ac.kind()? is .Array {
+                loop () {
+                    let .Some(el) = ac.next_elem()? else {
+                        break
+                    }
+                    out.files.push(parse_json_file_job(el)?)
+                }
+            }
+        } else if k == "LineLength" {
+            let ac = v
+            if ac.kind()? is .Array {
+                out.has_line_length = true
+                loop () {
+                    let .Some(el) = ac.next_elem()? else {
+                        break
+                    }
+                    out.line_length.push(el.as_i64()?)
+                }
+                out.line_length.sort()
+            }
+        } else if k == "ULOC" {
+            out.uloc = v.as_i64()?
+        } else if k == "CodePercent" {
+            out.code_percent = .Some(v.as_f64()?)
+        } else if k == "CommentPercent" {
+            out.comment_percent = .Some(v.as_f64()?)
+        } else if k == "BlankPercent" {
+            out.blank_percent = .Some(v.as_f64()?)
+        } else if k == "LinePercent" {
+            out.line_percent = .Some(v.as_f64()?)
+        } else if k == "ComplexityPercent" {
+            out.complexity_percent = .Some(v.as_f64()?)
+        } else if k == "BytePercent" {
+            out.byte_percent = .Some(v.as_f64()?)
+        } else if k == "FilePercent" {
+            out.file_percent = .Some(v.as_f64()?)
+        }
+    }
+    out.keys.sort()
+    out
+}
+
+priv fn parse_json_summary_array(c: std.json.Cursor) -> Vec<ParsedLangSummary> fails { std.json.Bad } {
+    let cur = c
+    let out: Vec<ParsedLangSummary> = []
+    loop () {
+        let .Some(el) = cur.next_elem()? else {
+            break
+        }
+        out.push(parse_json_lang_summary(el)?)
+    }
+    out
+}
+
+priv fn parse_json2_doc(raw: [u8]) -> ParsedJson2 fails { std.json.Bad } {
+    let cur = std.json.Cursor.new(raw)
+    let out = ParsedJson2 {
+        keys: [],
+        summaries: [],
+        estimated_cost: 0.0,
+        estimated_schedule_months: 0.0,
+        estimated_people: 0.0,
+        llm_cost: .None,
+        llm_in_tokens: .None,
+        llm_out_tokens: .None,
+        llm_gen_secs: .None,
+        llm_review_hours: .None,
+        llm_preset: .None,
+        llm_avg_cx_mult: .None,
+        llm_cycles: .None,
+    }
+    loop () {
+        let .Some(f) = cur.next_field()? else {
+            break
+        }
+        let k = f.key_str()?
+        out.keys.push(k.clone())
+        let v = f.value
+        if k == "languageSummary" {
+            out.summaries = parse_json_summary_array(v)?
+        } else if k == "estimatedCost" {
+            out.estimated_cost = v.as_f64()?
+        } else if k == "estimatedScheduleMonths" {
+            out.estimated_schedule_months = v.as_f64()?
+        } else if k == "estimatedPeople" {
+            out.estimated_people = v.as_f64()?
+        } else if k == "estimatedLLMCost" {
+            out.llm_cost = .Some(v.as_f64()?)
+        } else if k == "estimatedLLMInputTokens" {
+            out.llm_in_tokens = .Some(v.as_f64()?)
+        } else if k == "estimatedLLMOutputTokens" {
+            out.llm_out_tokens = .Some(v.as_f64()?)
+        } else if k == "estimatedLLMGenerationSeconds" {
+            out.llm_gen_secs = .Some(v.as_f64()?)
+        } else if k == "estimatedLLMReviewHours" {
+            out.llm_review_hours = .Some(v.as_f64()?)
+        } else if k == "estimatedLLMPreset" {
+            out.llm_preset = .Some(v.as_str()?)
+        } else if k == "estimatedLLMAverageComplexityMultiplier" {
+            out.llm_avg_cx_mult = .Some(v.as_f64()?)
+        } else if k == "estimatedLLMCycles" {
+            out.llm_cycles = .Some(v.as_f64()?)
+        }
+    }
+    out.keys.sort()
+    out
+}
+
+priv fn dedup_file_key(f: ParsedFileJob) -> str {
+    let out = std.bytes.Bytes.with_capacity(128)
+    out.push_str(f.language)
+    out.push_byte('|')
+    out.push_str(f.extension)
+    out.push_byte('|')
+    for pl in f.possible_languages {
+        out.push_str(pl)
+        out.push_byte(',')
+    }
+    out.push_byte('|')
+    out.push_i64(f.bytes)
+    out.push_byte('|')
+    out.push_i64(f.lines)
+    out.push_byte('|')
+    out.push_i64(f.code)
+    out.push_byte('|')
+    out.push_i64(f.comment)
+    out.push_byte('|')
+    out.push_i64(f.blank)
+    out.push_byte('|')
+    out.push_i64(f.complexity)
+    out.push_byte('|')
+    out.push_i64(f.cognitive)
+    out.push_byte('|')
+    out.push_i64(f.end_point)
+    out.push_byte('|')
+    out.push_i64(f.uloc)
+    out.push_byte('|')
+    out.push_byte(if f.binary { '1' } else { '0' })
+    out.push_byte(if f.minified { '1' } else { '0' })
+    out.push_byte(if f.generated { '1' } else { '0' })
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+priv fn compare_parsed_file_lists(
+    case_id: str,
+    lang: str,
+    move exp_files: Vec<ParsedFileJob>,
+    move act_files: Vec<ParsedFileJob>,
+    dedup_nondet: bool,
+) -> Option<str> {
+    if exp_files.len() != act_files.len() {
+        return .Some("[$case_id][$lang] Files len mismatch: exp=${exp_files.len()} act=${act_files.len()}")
+    }
+    if dedup_nondet {
+        let ek: Vec<str> = []
+        let ak: Vec<str> = []
+        for f in exp_files {
+            ek.push(dedup_file_key(f))
+        }
+        for f in act_files {
+            ak.push(dedup_file_key(f))
+        }
+        ek.sort()
+        ak.sort()
+        if ek != ak {
+            return .Some("[$case_id][$lang] dedup file fingerprints mismatch")
+        }
+        return .None
+    }
+
+    let ef = exp_files
+    let af = act_files
+    ef.sort_by { a, b =>
+        let c1 = a.location.cmp(b.location)
+        if !(c1 is .Equal) {
+            c1
+        } else {
+            let c2 = a.language.cmp(b.language)
+            if !(c2 is .Equal) { c2 } else { a.filename.cmp(b.filename) }
+        }
+    }
+    af.sort_by { a, b =>
+        let c1 = a.location.cmp(b.location)
+        if !(c1 is .Equal) {
+            c1
+        } else {
+            let c2 = a.language.cmp(b.language)
+            if !(c2 is .Equal) { c2 } else { a.filename.cmp(b.filename) }
+        }
+    }
+
+    for i in 0..ef.len() {
+        let e = ef[i]
+        let a = af[i]
+        if e.keys != a.keys {
+            return .Some("[$case_id][$lang][${e.location}] FileJob keys mismatch")
+        }
+        if e.location != a.location
+            || e.language != a.language
+            || e.filename != a.filename
+            || e.extension != a.extension
+            || e.symlocation != a.symlocation
+            || e.possible_languages != a.possible_languages
+            || e.bytes != a.bytes
+            || e.lines != a.lines
+            || e.code != a.code
+            || e.comment != a.comment
+            || e.blank != a.blank
+            || e.complexity != a.complexity
+            || e.has_cognitive != a.has_cognitive
+            || e.cognitive != a.cognitive
+            || e.binary != a.binary
+            || e.minified != a.minified
+            || e.generated != a.generated
+            || e.end_point != a.end_point
+            || e.uloc != a.uloc
+            || !conf_floats_close(e.weighted_complexity, a.weighted_complexity, 1e-9, 1e-12)
+        {
+            return .Some("[$case_id][$lang] FileJob mismatch at exp=${e.location} act=${a.location}")
+        }
+    }
+    .None
+}
+
+priv fn compare_parsed_summaries(
+    case_id: str,
+    move exp_list: Vec<ParsedLangSummary>,
+    move act_list: Vec<ParsedLangSummary>,
+    dedup_nondet: bool,
+) -> Option<str> {
+    if exp_list.len() != act_list.len() {
+        return .Some("[$case_id] language count mismatch: exp=${exp_list.len()} act=${act_list.len()}")
+    }
+    for i in 0..exp_list.len() {
+        let e = exp_list[i]
+        let a = act_list[i]
+        if e.name != a.name {
+            return .Some("[$case_id] language order mismatch at $i: exp=${e.name} act=${a.name}")
+        }
+        if e.keys != a.keys {
+            return .Some("[$case_id][${e.name}] summary keys mismatch")
+        }
+        if e.bytes != a.bytes
+            || e.code_bytes != a.code_bytes
+            || e.lines != a.lines
+            || e.code != a.code
+            || e.comment != a.comment
+            || e.blank != a.blank
+            || e.complexity != a.complexity
+            || e.has_cognitive != a.has_cognitive
+            || e.cognitive != a.cognitive
+            || e.count != a.count
+            || e.uloc != a.uloc
+            || e.has_line_length != a.has_line_length
+            || e.line_length != a.line_length
+            || !conf_floats_close(e.weighted_complexity, a.weighted_complexity, 1e-9, 1e-12)
+            || !conf_opt_floats_close(e.code_percent, a.code_percent, 1e-9, 1e-12)
+            || !conf_opt_floats_close(e.comment_percent, a.comment_percent, 1e-9, 1e-12)
+            || !conf_opt_floats_close(e.blank_percent, a.blank_percent, 1e-9, 1e-12)
+            || !conf_opt_floats_close(e.line_percent, a.line_percent, 1e-9, 1e-12)
+            || !conf_opt_floats_close(e.complexity_percent, a.complexity_percent, 1e-9, 1e-12)
+            || !conf_opt_floats_close(e.byte_percent, a.byte_percent, 1e-9, 1e-12)
+            || !conf_opt_floats_close(e.file_percent, a.file_percent, 1e-9, 1e-12)
+        {
+            return .Some("[$case_id][${e.name}] summary scalar diff")
+        }
+        if compare_parsed_file_lists(case_id, e.name, e.files.clone(), a.files.clone(), dedup_nondet) is .Some(err) {
+            return .Some(err)
+        }
+    }
+    .None
+}
+
+// ============================================================================
+// Text / CSV / CLOC-YAML / SQL Canonicalizers (`bench/verify_parity.py`)
+// ============================================================================
+
+priv fn split_lines_keep_nonempty_tail(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let raw: [u8] = text
+    let n = raw.len()
+    let pos: u64 = 0
+    while pos < n {
+        let nl = std.bytes.find_byte(raw, pos, n, '\n')
+        let end = if nl > pos && raw[nl - 1] == '\r' { nl - 1 } else { nl }
+        out.push(std.text.from_utf8_lossy(raw[pos..end]))
+        pos = if nl < n { nl + 1 } else { n }
+    }
+    out
+}
+
+priv fn parse_csv_line_fields(line: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let raw: [u8] = line
+    let n = raw.len()
+    let i: u64 = 0
+    loop () {
+        let field = std.bytes.Bytes.new()
+        if i < n && raw[i] == '"' {
+            i += 1
+            while i < n {
+                if raw[i] == '"' {
+                    if i + 1 < n && raw[i + 1] == '"' {
+                        field.push_byte('"')
+                        i += 2
+                    } else {
+                        i += 1
+                        break
+                    }
+                } else {
+                    field.push_byte(raw[i])
+                    i += 1
+                }
+            }
+            if i < n && raw[i] == ',' {
+                i += 1
+                out.push(std.text.from_utf8_lossy(field.view_of()))
+                continue
+            }
+            out.push(std.text.from_utf8_lossy(field.view_of()))
+            break
+        }
+        let comma = std.bytes.find_byte(raw, i, n, ',')
+        out.push(std.text.from_utf8_lossy(raw[i..comma]))
+        if comma == n {
+            break
+        }
+        i = comma + 1
+    }
+    out
+}
+
+priv fn canonicalize_csv_byfile(text: str) -> str {
+    let lines = split_lines_keep_nonempty_tail(text)
+    if lines.len() <= 1 {
+        return text.clone()
+    }
+    let body: Vec<str> = []
+    for i in 1..lines.len() {
+        body.push(lines[i].clone())
+    }
+    body.sort_by { a, b =>
+        let fa = parse_csv_line_fields(a)
+        let fb = parse_csv_line_fields(b)
+        let ka2 = if fa.len() > 2 { fa[2] } else { "" }
+        let kb2 = if fb.len() > 2 { fb[2] } else { "" }
+        let c = ka2.cmp(kb2)
+        if !(c is .Equal) {
+            c
+        } else {
+            let ka1 = if fa.len() > 1 { fa[1] } else { "" }
+            let kb1 = if fb.len() > 1 { fb[1] } else { "" }
+            ka1.cmp(kb1)
+        }
+    }
+    let out = std.bytes.Bytes.with_capacity(text.len())
+    out.push_str(lines[0])
+    out.push_byte('\n')
+    for row in body {
+        out.push_str(row)
+        out.push_byte('\n')
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+priv fn canonicalize_csv_stream(text: str) -> str {
+    let lines = split_lines_keep_nonempty_tail(text)
+    if lines.len() <= 1 {
+        return text.clone()
+    }
+    let body: Vec<str> = []
+    for i in 1..lines.len() {
+        body.push(lines[i].clone())
+    }
+    body.sort()
+    let out = std.bytes.Bytes.with_capacity(text.len())
+    out.push_str(lines[0])
+    out.push_byte('\n')
+    for row in body {
+        out.push_str(row)
+        out.push_byte('\n')
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+priv fn is_valid_nonneg_rate(tok: str) -> bool {
+    let low = ascii_lower_str(tok)
+    if low == ".inf" || low == "+.inf" || low == "inf" || low == "+inf" {
+        return true
+    }
+    if (try std.num.parse_f64(tok)).ok() is .Some(f) {
+        f == f && f >= 0.0
+    } else {
+        false
+    }
+}
+
+priv fn canonicalize_cloc_yaml(text: str) -> Option<str> {
+    let lines = split_lines_keep_nonempty_tail(text)
+    let out = std.bytes.Bytes.with_capacity(text.len())
+    let seen_elapsed = false
+    let seen_rates: u64 = 0
+    for line in lines {
+        if line.starts_with("  elapsed_seconds: ") {
+            let raw: [u8] = line
+            let val = std.text.from_utf8_lossy(raw[19..]).trim()
+            let .Some(f) = (try std.num.parse_f64(val)).ok() else {
+                return .None
+            }
+            if f != f || f < 0.0 {
+                return .None
+            }
+            seen_elapsed = true
+            out.push_str("  elapsed_seconds: <ELAPSED>\n")
+        } else if line.starts_with("  files_per_second: ") {
+            let raw: [u8] = line
+            let val = std.text.from_utf8_lossy(raw[20..]).trim()
+            if !is_valid_nonneg_rate(val) {
+                return .None
+            }
+            seen_rates += 1
+            out.push_str("  files_per_second: <RATE>\n")
+        } else if line.starts_with("  lines_per_second: ") {
+            let raw: [u8] = line
+            let val = std.text.from_utf8_lossy(raw[20..]).trim()
+            if !is_valid_nonneg_rate(val) {
+                return .None
+            }
+            seen_rates += 1
+            out.push_str("  lines_per_second: <RATE>\n")
+        } else {
+            out.push_str(line)
+            out.push_byte('\n')
+        }
+    }
+    if !seen_elapsed || seen_rates != 2 {
+        return .None
+    }
+    .Some(std.text.from_utf8_lossy(out.view_of()))
+}
+
+priv fn canonicalize_sql_metadata_line(line: str) -> Option<str> {
+    let prefix = "insert into metadata values('"
+    if !line.starts_with(prefix) || !line.ends_with(");") {
+        return .None
+    }
+    let raw: [u8] = line
+    // Skip timestamp up to `', '`
+    let ts_end = std.bytes.find_byte(raw, 29, raw.len(), '\'')
+    if ts_end + 4 >= raw.len() || raw[ts_end + 1] != ',' || raw[ts_end + 2] != ' ' || raw[ts_end + 3] != '\'' {
+        return .None
+    }
+    // Scan SQL-escaped project string up to closing unescaped `'`
+    let p_start = ts_end + 4
+    let p_end = p_start
+    while p_end < raw.len() {
+        if raw[p_end] == '\'' {
+            if p_end + 1 < raw.len() && raw[p_end + 1] == '\'' {
+                p_end += 2
+                continue
+            }
+            break
+        }
+        p_end += 1
+    }
+    if p_end + 3 >= raw.len() || raw[p_end + 1] != ',' || raw[p_end + 2] != ' ' {
+        return .None
+    }
+    let proj = std.text.from_utf8_lossy(raw[p_start..p_end])
+    let el_start = p_end + 3
+    let el_comma = std.bytes.find_byte(raw, el_start, raw.len(), ',')
+    if el_comma >= raw.len() {
+        return .None
+    }
+    let el_str = std.text.from_utf8_lossy(raw[el_start..el_comma]).trim()
+    let .Some(el_f) = (try std.num.parse_f64(el_str)).ok() else {
+        return .None
+    }
+    if el_f != el_f || el_f < 0.0 {
+        return .None
+    }
+    let tail = std.text.from_utf8_lossy(raw[el_comma..])
+    .Some("insert into metadata values('<TIMESTAMP>', '$proj', <ELAPSED>$tail")
+}
+
+priv fn canonicalize_sql(text: str) -> Option<str> {
+    let lines = split_lines_keep_nonempty_tail(text)
+    let ddl: Vec<str> = []
+    let t_inserts: Vec<str> = []
+    let meta_lines: Vec<str> = []
+    let in_tx = false
+    let begins: u64 = 0
+    let commits: u64 = 0
+    for line in lines {
+        if !in_tx {
+            if line == "begin transaction;" {
+                in_tx = true
+                begins += 1
+            } else {
+                ddl.push(line.clone())
+            }
+            continue
+        }
+        if line == "begin transaction;" {
+            begins += 1
+        } else if line == "commit;" {
+            commits += 1
+        } else if line.starts_with("insert into t values(") {
+            t_inserts.push(line.clone())
+        } else if line.starts_with("insert into metadata values(") {
+            let .Some(norm) = canonicalize_sql_metadata_line(line) else {
+                return .None
+            }
+            meta_lines.push(move norm)
+        } else {
+            return .None
+        }
+    }
+    if begins == 0 || begins != commits || meta_lines.len() != 1 {
+        return .None
+    }
+    t_inserts.sort()
+    let out = std.bytes.Bytes.with_capacity(text.len())
+    for l in ddl {
+        out.push_str(l)
+        out.push_byte('\n')
+    }
+    out.push_str("begin transaction;\n")
+    for l in t_inserts {
+        out.push_str(l)
+        out.push_byte('\n')
+    }
+    out.push_str("commit;\nbegin transaction;\n")
+    out.push_str(meta_lines[0])
+    out.push_str("\ncommit;")
+    if text.ends_with("\n") {
+        out.push_byte('\n')
+    }
+    .Some(std.text.from_utf8_lossy(out.view_of()))
+}
+
+// ============================================================================
+// Single-Case Runner Against Pinned Baseline
+// ============================================================================
+
+priv fn verify_conformance_case(
+    tc: ManifestCase,
+    force_single_thread: bool,
+) -> Option<str> needs { std.sys.Fs, std.sys.Stdio, std.sys.Stdio.CaptureControl, std.sys.Clock, std.tasks.Tasks } {
+    let args: Vec<str> = []
+    if force_single_thread {
+        args.push("--jobs")
+        args.push("1")
+    }
+    for a in tc.args {
+        args.push(a.clone())
+    }
+
+    let env = CliEnv {
+        scc_config_path: .None,
+        git_dir: .None,
+        lang: .Some("en_US.UTF-8"),
+    }
+
+    std.sys.Stdio.Capture.clear_stdout()
+    std.sys.Stdio.Capture.clear_stderr()
+    let rc = run_cli(args.view_of(), env)
+    let .Some(stdout) = (try std.sys.Stdio.Capture.stdout_text()).ok() else {
+        return .Some("[${tc.case_id}] stdout was not valid UTF-8")
+    }
+    let .Some(stderr) = (try std.sys.Stdio.Capture.stderr_text()).ok() else {
+        return .Some("[${tc.case_id}] stderr was not valid UTF-8")
+    }
+
+    if tc.kind == "error_exit" {
+        if rc == 0 {
+            return .Some("[${tc.case_id}] expected non-zero exit code, got 0")
+        }
+        if stdout.trim().is_empty() && stderr.trim().is_empty() {
+            return .Some("[${tc.case_id}] non-zero exit produced empty stdout+stderr")
+        }
+        return .None
+    }
+
+    if rc != 0 {
+        return .Some("[${tc.case_id}] unexpected non-zero exit $rc; stderr=$stderr")
+    }
+
+    let bpath = "bench/baselines/${tc.baseline_file}"
+    let .Some(expected) = (try std.sys.Fs.read_text(bpath)).ok() else {
+        return .Some("[${tc.case_id}] failed to read baseline $bpath")
+    }
+
+    if tc.kind == "json" {
+        let exp_raw: [u8] = expected
+        let act_raw: [u8] = stdout
+        let .Some(exp_list) = (try parse_json_summary_array(std.json.Cursor.new(exp_raw))).ok() else {
+            return .Some("[${tc.case_id}] failed to parse expected JSON")
+        }
+        let .Some(act_list) = (try parse_json_summary_array(std.json.Cursor.new(act_raw))).ok() else {
+            return .Some("[${tc.case_id}] failed to parse actual JSON")
+        }
+        return compare_parsed_summaries(tc.case_id, move exp_list, move act_list, tc.dedup_nondeterministic)
+    }
+
+    if tc.kind == "json2" {
+        let exp_raw: [u8] = expected
+        let act_raw: [u8] = stdout
+        let .Some(e2) = (try parse_json2_doc(exp_raw)).ok() else {
+            return .Some("[${tc.case_id}] failed to parse expected JSON2")
+        }
+        let .Some(a2) = (try parse_json2_doc(act_raw)).ok() else {
+            return .Some("[${tc.case_id}] failed to parse actual JSON2")
+        }
+        if e2.keys != a2.keys {
+            return .Some("[${tc.case_id}] json2 top-level keys mismatch")
+        }
+        if !conf_floats_close(e2.estimated_cost, a2.estimated_cost, 1e-9, 1e-9)
+            || !conf_floats_close(e2.estimated_schedule_months, a2.estimated_schedule_months, 1e-9, 1e-9)
+            || !conf_floats_close(e2.estimated_people, a2.estimated_people, 1e-9, 1e-9)
+            || !conf_opt_floats_close(e2.llm_cost, a2.llm_cost, 1e-9, 1e-9)
+            || !conf_opt_floats_close(e2.llm_in_tokens, a2.llm_in_tokens, 1e-9, 1e-9)
+            || !conf_opt_floats_close(e2.llm_out_tokens, a2.llm_out_tokens, 1e-9, 1e-9)
+            || !conf_opt_floats_close(e2.llm_gen_secs, a2.llm_gen_secs, 1e-9, 1e-9)
+            || !conf_opt_floats_close(e2.llm_review_hours, a2.llm_review_hours, 1e-9, 1e-9)
+            || e2.llm_preset != a2.llm_preset
+            || !conf_opt_floats_close(e2.llm_avg_cx_mult, a2.llm_avg_cx_mult, 1e-9, 1e-9)
+            || !conf_opt_floats_close(e2.llm_cycles, a2.llm_cycles, 1e-9, 1e-9)
+        {
+            return .Some("[${tc.case_id}] json2 estimate diff")
+        }
+        return compare_parsed_summaries(tc.case_id, move e2.summaries, move a2.summaries, tc.dedup_nondeterministic)
+    }
+
+    if tc.kind == "csv_byfile" {
+        let act_norm = canonicalize_csv_byfile(stdout)
+        if act_norm != expected {
+            return .Some("[${tc.case_id}] csv_byfile mismatch")
+        }
+        return .None
+    }
+
+    if tc.kind == "csv_stream" {
+        let act_norm = canonicalize_csv_stream(stdout)
+        if act_norm != expected {
+            return .Some("[${tc.case_id}] csv_stream mismatch")
+        }
+        return .None
+    }
+
+    if tc.kind == "cloc_yaml" {
+        let .Some(act_norm) = canonicalize_cloc_yaml(stdout) else {
+            return .Some("[${tc.case_id}] invalid cloc_yaml timing/rate lines")
+        }
+        if act_norm != expected {
+            return .Some("[${tc.case_id}] cloc_yaml mismatch")
+        }
+        return .None
+    }
+
+    if tc.kind == "sql" {
+        let .Some(act_norm) = canonicalize_sql(stdout) else {
+            return .Some("[${tc.case_id}] invalid sql structure or metadata line")
+        }
+        if act_norm != expected {
+            return .Some("[${tc.case_id}] sql mismatch")
+        }
+        return .None
+    }
+
+    if stdout != expected {
+        return .Some("[${tc.case_id}] text output mismatch (exp_len=${expected.len()} act_len=${stdout.len()})")
+    }
+    .None
+}
+
+// ============================================================================
+// Conformance Tests
+// ============================================================================
+
+test "conformance all 68 pinned Go-oracle baselines pass in-process under PoolTasks" {
+    provide { std.sys.Host } {
+        provide { std.sys.Stdio.Capture, std.tasks.PoolTasks } {
+            let manifest_text = std.sys.Fs.read_text("bench/baselines/manifest.json")?
+            let manifest = std.json.decode<ManifestDoc>(manifest_text)?
+            assert manifest.case_count == 68
+            assert manifest.cases.len() == 68
+
+            let passed: u64 = 0
+            for tc in manifest.cases {
+                if verify_conformance_case(tc, false) is .Some(err) {
+                    std.test.fail_msg(err)
+                    return
+                }
+                passed += 1
+            }
+            assert passed == 68
+        }
+    }
+}
+
+test "conformance --jobs 1 single-threaded matches PoolTasks across edge, examples, and ref/scc" {
+    provide { std.sys.Host } {
+        provide { std.sys.Stdio.Capture, std.tasks.PoolTasks } {
+            let manifest_text = std.sys.Fs.read_text("bench/baselines/manifest.json")?
+            let manifest = std.json.decode<ManifestDoc>(manifest_text)?
+
+            let targets: [str; 8] = [
+                "edge_byfile_json",
+                "edge_tabular",
+                "edge_uloc_dryness_tabular",
+                "edge_no_duplicates_json",
+                "examples_language_byfile_json",
+                "examples_all_byfile_json",
+                "refscc_byfile_json",
+                "refscc_tabular",
+            ]
+            let checked: u64 = 0
+            for tc in manifest.cases {
+                let wanted = for id in targets {
+                    if id == tc.case_id {
+                        break true
+                    }
+                } else {
+                    false
+                }
+                if !wanted {
+                    continue
+                }
+                if verify_conformance_case(tc, true) is .Some(err) {
+                    std.test.fail_msg("(--jobs 1) $err")
+                    return
+                }
+                checked += 1
+            }
+            assert checked == 8
+        }
+    }
+}

@@ -1,0 +1,4 @@
+*.ignored.py
+ignored_dir/
+!keep.ignored.py
+**/deep_skip/*.js

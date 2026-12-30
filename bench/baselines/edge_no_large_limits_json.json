@@ -1,0 +1,1002 @@
+[
+  {
+    "Name": "Python",
+    "Bytes": 1269,
+    "CodeBytes": 0,
+    "Lines": 57,
+    "Code": 39,
+    "Comment": 14,
+    "Blank": 4,
+    "Complexity": 11,
+    "Count": 16,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": "dup_a.py",
+        "Extension": "py",
+        "Location": "bench/corpus_edge/duplicates/dup_a.py",
+        "Symlocation": "",
+        "Bytes": 161,
+        "Lines": 7,
+        "Code": 6,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": "dup_b.py",
+        "Extension": "py",
+        "Location": "bench/corpus_edge/duplicates/dup_b.py",
+        "Symlocation": "",
+        "Bytes": 161,
+        "Lines": 7,
+        "Code": 6,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": "dup_c.py",
+        "Extension": "py",
+        "Location": "bench/corpus_edge/duplicates/sub/dup_c.py",
+        "Symlocation": "",
+        "Bytes": 161,
+        "Lines": 7,
+        "Code": 6,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": "unique.py",
+        "Extension": "py",
+        "Location": "bench/corpus_edge/duplicates/unique.py",
+        "Symlocation": "",
+        "Bytes": 173,
+        "Lines": 7,
+        "Code": 6,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": ".hidden_file.py",
+        "Extension": "py",
+        "Location": "bench/corpus_edge/ignores/.hidden_file.py",
+        "Symlocation": "",
+        "Bytes": 32,
+        "Lines": 2,
+        "Code": 1,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": "skip_via_flag.py",
+        "Extension": "py",
+        "Location": "bench/corpus_edge/ignores/excluded_me/skip_via_flag.py",
+        "Symlocation": "",
+        "Bytes": 48,
+        "Lines": 2,
+        "Code": 1,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": "keep.ignored.py",
+        "Extension": "py",
+        "Location": "bench/corpus_edge/ignores/keep.ignored.py",
+        "Symlocation": "",
+        "Bytes": 28,
+        "Lines": 2,
+        "Code": 1,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": "kept.py",
+        "Extension": "py",
+        "Location": "bench/corpus_edge/ignores/kept.py",
+        "Symlocation": "",
+        "Bytes": 25,
+        "Lines": 2,
+        "Code": 1,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": "keep_me.py",
+        "Extension": "py",
+        "Location": "bench/corpus_edge/ignores/nested/deep_skip/keep_me.py",
+        "Symlocation": "",
+        "Bytes": 24,
+        "Lines": 2,
+        "Code": 1,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": "local_keep.ignored.py",
+        "Extension": "py",
+        "Location": "bench/corpus_edge/ignores/nested/local_keep.ignored.py",
+        "Symlocation": "",
+        "Bytes": 36,
+        "Lines": 2,
+        "Code": 1,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": "empty.py",
+        "Extension": "py",
+        "Location": "bench/corpus_edge/line_endings/empty.py",
+        "Symlocation": "",
+        "Bytes": 0,
+        "Lines": 0,
+        "Code": 0,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": "lone_cr.py",
+        "Extension": "py",
+        "Location": "bench/corpus_edge/line_endings/lone_cr.py",
+        "Symlocation": "",
+        "Bytes": 78,
+        "Lines": 1,
+        "Code": 0,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": "one_line_no_nl.py",
+        "Extension": "py",
+        "Location": "bench/corpus_edge/line_endings/one_line_no_nl.py",
+        "Symlocation": "",
+        "Bytes": 6,
+        "Lines": 1,
+        "Code": 1,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": "one_newline.py",
+        "Extension": "py",
+        "Location": "bench/corpus_edge/line_endings/one_newline.py",
+        "Symlocation": "",
+        "Bytes": 1,
+        "Lines": 1,
+        "Code": 0,
+        "Comment": 0,
+        "Blank": 1,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "Python"
+        ],
+        "Filename": "utf8_bom_multibyte.py",
+        "Extension": "py",
+        "Location": "bench/corpus_edge/line_endings/utf8_bom_multibyte.py",
+        "Symlocation": "",
+        "Bytes": 225,
+        "Lines": 8,
+        "Code": 5,
+        "Comment": 1,
+        "Blank": 2,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Python",
+        "PossibleLanguages": [
+          "#!"
+        ],
+        "Filename": "py_tool",
+        "Extension": "py_tool",
+        "Location": "bench/corpus_edge/shebangs/py_tool",
+        "Symlocation": "",
+        "Bytes": 110,
+        "Lines": 6,
+        "Code": 3,
+        "Comment": 2,
+        "Blank": 1,
+        "Complexity": 1,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Go",
+    "Bytes": 341,
+    "CodeBytes": 0,
+    "Lines": 23,
+    "Code": 16,
+    "Comment": 2,
+    "Blank": 5,
+    "Complexity": 2,
+    "Count": 5,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Go",
+        "PossibleLanguages": [
+          "Go"
+        ],
+        "Filename": "inside_hidden.go",
+        "Extension": "go",
+        "Location": "bench/corpus_edge/ignores/.hidden_dir/inside_hidden.go",
+        "Symlocation": "",
+        "Bytes": 30,
+        "Lines": 2,
+        "Code": 2,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Go",
+        "PossibleLanguages": [
+          "Go"
+        ],
+        "Filename": "local_keep.go",
+        "Extension": "go",
+        "Location": "bench/corpus_edge/ignores/nested/local_keep.go",
+        "Symlocation": "",
+        "Bytes": 28,
+        "Lines": 2,
+        "Code": 2,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Go",
+        "PossibleLanguages": [
+          "Go"
+        ],
+        "Filename": "crlf.go",
+        "Extension": "go",
+        "Location": "bench/corpus_edge/line_endings/crlf.go",
+        "Symlocation": "",
+        "Bytes": 130,
+        "Lines": 9,
+        "Code": 7,
+        "Comment": 1,
+        "Blank": 1,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Go",
+        "PossibleLanguages": [
+          "Go"
+        ],
+        "Filename": "whitespace_only.go",
+        "Extension": "go",
+        "Location": "bench/corpus_edge/line_endings/whitespace_only.go",
+        "Symlocation": "",
+        "Bytes": 13,
+        "Lines": 3,
+        "Code": 0,
+        "Comment": 0,
+        "Blank": 3,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "Go",
+        "PossibleLanguages": [
+          "Go"
+        ],
+        "Filename": "generated_do_not_edit.go",
+        "Extension": "go",
+        "Location": "bench/corpus_edge/special/generated_do_not_edit.go",
+        "Symlocation": "",
+        "Bytes": 140,
+        "Lines": 7,
+        "Code": 5,
+        "Comment": 1,
+        "Blank": 1,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "C",
+    "Bytes": 9,
+    "CodeBytes": 0,
+    "Lines": 1,
+    "Code": 0,
+    "Comment": 0,
+    "Blank": 1,
+    "Complexity": 0,
+    "Count": 2,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "C",
+        "PossibleLanguages": [
+          "C"
+        ],
+        "Filename": "utf8_bom_only.c",
+        "Extension": "c",
+        "Location": "bench/corpus_edge/line_endings/utf8_bom_only.c",
+        "Symlocation": "",
+        "Bytes": 3,
+        "Lines": 0,
+        "Code": 0,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "C",
+        "PossibleLanguages": [
+          "C"
+        ],
+        "Filename": "whitespace_no_nl.c",
+        "Extension": "c",
+        "Location": "bench/corpus_edge/line_endings/whitespace_no_nl.c",
+        "Symlocation": "",
+        "Bytes": 6,
+        "Lines": 1,
+        "Code": 0,
+        "Comment": 0,
+        "Blank": 1,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "C#",
+    "Bytes": 421,
+    "CodeBytes": 0,
+    "Lines": 13,
+    "Code": 11,
+    "Comment": 2,
+    "Blank": 0,
+    "Complexity": 1,
+    "Count": 2,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "C#",
+        "PossibleLanguages": [
+          "C#"
+        ],
+        "Filename": "generated_xml_tag.cs",
+        "Extension": "cs",
+        "Location": "bench/corpus_edge/special/generated_xml_tag.cs",
+        "Symlocation": "",
+        "Bytes": 122,
+        "Lines": 6,
+        "Code": 5,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      },
+      {
+        "Language": "C#",
+        "PossibleLanguages": [
+          "C#"
+        ],
+        "Filename": "csharp_verbatim.cs",
+        "Extension": "cs",
+        "Location": "bench/corpus_edge/strings/csharp_verbatim.cs",
+        "Symlocation": "",
+        "Bytes": 299,
+        "Lines": 7,
+        "Code": 6,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 1,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "BASH",
+    "Bytes": 100,
+    "CodeBytes": 0,
+    "Lines": 7,
+    "Code": 4,
+    "Comment": 2,
+    "Blank": 1,
+    "Complexity": 1,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "BASH",
+        "PossibleLanguages": [
+          "#!"
+        ],
+        "Filename": "bash_tool",
+        "Extension": "bash_tool",
+        "Location": "bench/corpus_edge/shebangs/bash_tool",
+        "Symlocation": "",
+        "Bytes": 100,
+        "Lines": 7,
+        "Code": 4,
+        "Comment": 2,
+        "Blank": 1,
+        "Complexity": 1,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "C Header",
+    "Bytes": 116,
+    "CodeBytes": 0,
+    "Lines": 5,
+    "Code": 5,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "C Header",
+        "PossibleLanguages": [
+          "C Header",
+          "C++ Header",
+          "Objective C"
+        ],
+        "Filename": "header_c.h",
+        "Extension": "h",
+        "Location": "bench/corpus_edge/shared_ext/header_c.h",
+        "Symlocation": "",
+        "Bytes": 116,
+        "Lines": 5,
+        "Code": 5,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "C++",
+    "Bytes": 228,
+    "CodeBytes": 0,
+    "Lines": 10,
+    "Code": 9,
+    "Comment": 1,
+    "Blank": 0,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "C++",
+        "PossibleLanguages": [
+          "C++"
+        ],
+        "Filename": "cpp_raw.cpp",
+        "Extension": "cpp",
+        "Location": "bench/corpus_edge/strings/cpp_raw.cpp",
+        "Symlocation": "",
+        "Bytes": 228,
+        "Lines": 10,
+        "Code": 9,
+        "Comment": 1,
+        "Blank": 0,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "C++ Header",
+    "Bytes": 128,
+    "CodeBytes": 0,
+    "Lines": 9,
+    "Code": 9,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "C++ Header",
+        "PossibleLanguages": [
+          "C Header",
+          "C++ Header",
+          "Objective C"
+        ],
+        "Filename": "header_cpp.h",
+        "Extension": "h",
+        "Location": "bench/corpus_edge/shared_ext/header_cpp.h",
+        "Symlocation": "",
+        "Bytes": 128,
+        "Lines": 9,
+        "Code": 9,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "HTML",
+    "Bytes": 220,
+    "CodeBytes": 0,
+    "Lines": 11,
+    "Code": 7,
+    "Comment": 4,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "HTML",
+        "PossibleLanguages": [
+          "HTML"
+        ],
+        "Filename": "html_edge.html",
+        "Extension": "html",
+        "Location": "bench/corpus_edge/comments/html_edge.html",
+        "Symlocation": "",
+        "Bytes": 220,
+        "Lines": 11,
+        "Code": 7,
+        "Comment": 4,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "JavaScript",
+    "Bytes": 76,
+    "CodeBytes": 0,
+    "Lines": 5,
+    "Code": 3,
+    "Comment": 1,
+    "Blank": 1,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "JavaScript",
+        "PossibleLanguages": [
+          "JavaScript"
+        ],
+        "Filename": "crlf_no_eof_nl.js",
+        "Extension": "js",
+        "Location": "bench/corpus_edge/line_endings/crlf_no_eof_nl.js",
+        "Symlocation": "",
+        "Bytes": 76,
+        "Lines": 5,
+        "Code": 3,
+        "Comment": 1,
+        "Blank": 1,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Nix",
+    "Bytes": 180,
+    "CodeBytes": 0,
+    "Lines": 11,
+    "Code": 9,
+    "Comment": 2,
+    "Blank": 0,
+    "Complexity": 2,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Nix",
+        "PossibleLanguages": [
+          "Nix"
+        ],
+        "Filename": "nix_indented.nix",
+        "Extension": "nix",
+        "Location": "bench/corpus_edge/strings/nix_indented.nix",
+        "Symlocation": "",
+        "Bytes": 180,
+        "Lines": 11,
+        "Code": 9,
+        "Comment": 2,
+        "Blank": 0,
+        "Complexity": 2,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Objective C",
+    "Bytes": 130,
+    "CodeBytes": 0,
+    "Lines": 5,
+    "Code": 5,
+    "Comment": 0,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Objective C",
+        "PossibleLanguages": [
+          "C Header",
+          "C++ Header",
+          "Objective C"
+        ],
+        "Filename": "header_objc.h",
+        "Extension": "h",
+        "Location": "bench/corpus_edge/shared_ext/header_objc.h",
+        "Symlocation": "",
+        "Bytes": 130,
+        "Lines": 5,
+        "Code": 5,
+        "Comment": 0,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "SQL",
+    "Bytes": 258,
+    "CodeBytes": 0,
+    "Lines": 10,
+    "Code": 7,
+    "Comment": 3,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "SQL",
+        "PossibleLanguages": [
+          "SQL"
+        ],
+        "Filename": "sql_edge.sql",
+        "Extension": "sql",
+        "Location": "bench/corpus_edge/comments/sql_edge.sql",
+        "Symlocation": "",
+        "Bytes": 258,
+        "Lines": 10,
+        "Code": 7,
+        "Comment": 3,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  },
+  {
+    "Name": "Shell",
+    "Bytes": 36,
+    "CodeBytes": 0,
+    "Lines": 3,
+    "Code": 1,
+    "Comment": 2,
+    "Blank": 0,
+    "Complexity": 0,
+    "Count": 1,
+    "WeightedComplexity": 0,
+    "Files": [
+      {
+        "Language": "Shell",
+        "PossibleLanguages": [
+          "#!"
+        ],
+        "Filename": "sh_tool",
+        "Extension": "sh_tool",
+        "Location": "bench/corpus_edge/shebangs/sh_tool",
+        "Symlocation": "",
+        "Bytes": 36,
+        "Lines": 3,
+        "Code": 1,
+        "Comment": 2,
+        "Blank": 0,
+        "Complexity": 0,
+        "WeightedComplexity": 0,
+        "Binary": false,
+        "Minified": false,
+        "Generated": false,
+        "EndPoint": 0,
+        "Uloc": 0
+      }
+    ],
+    "LineLength": null,
+    "ULOC": 0
+  }
+]
