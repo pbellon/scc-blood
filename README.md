@@ -77,6 +77,86 @@ Key optimization takeaways from Step 3 → Step 4:
 - **Pass 4A** (zero-allocation counter/walker hot paths, `@overflow(wrap)` removing all 31 `code_state` `LoopTrap`s, 28-byte compact `TrieNode`, fused work-stealing walk+count, sharded BLAKE2b deduplication) cut W2 RSS by **3.2×** (`22.55 → 7.11 MiB`) and W3 heap allocations by **6.5×**.
 - **Pass 4B** (19 AVX2 SIMD nibble-LUT fast scanners + vectorized heuristic prefilters skipping `Trie` construction on fast-path languages) reduced W3 CPU instructions **5.13×** (`4,556M → 889M`) and flipped W3 wall time from `0.50×` Go (`115.80 ms`) to **2.26× faster than Go** (`46.29 ms`).
 
+## How to Install
+
+### Try directly via Nix (no install)
+
+```sh
+nix run github:pbellon/scc-blood -- .
+```
+
+### Install into your user profile via Nix
+
+Installs both `scc-blood` and the shorter `bscc` alias (built offline for portable `x86-64-v3` with AVX2 on `x86_64-linux`, or native `aarch64-linux`):
+
+```sh
+nix profile install github:pbellon/scc-blood
+```
+
+### NixOS / Home Manager flake input
+
+Add `scc-blood` to your `flake.nix` inputs:
+
+```nix
+inputs = {
+  nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  scc-blood = {
+    url = "github:pbellon/scc-blood";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+};
+```
+
+Then include the package in `home.packages` (or `environment.systemPackages`):
+
+```nix
+home.packages = [
+  inputs.scc-blood.packages.${pkgs.stdenv.hostPlatform.system}.default
+];
+```
+
+### From source
+
+See [Reproducing Locally](#reproducing-locally) to clone with submodules, enter `nix develop`, and compile with `blood build --release --opt 3 --lto full -o scc-blood`.
+
+## How to Use
+
+`scc-blood` and its `bscc` alias are CLI-compatible with `boyter/scc` across core flags and formatters (excluding v4 `history`, `--mcp`, and `--report`), and add `-j` / `--jobs N` to control parallel worker threads (`0` = auto).
+
+```sh
+# Default repository summary (current directory or explicit paths)
+bscc
+bscc path/to/repo
+
+# Wide table with complexity density (Complexity/Lines)
+bscc -w
+
+# Per-file breakdown sorted by lines of code
+bscc --by-file --sort code
+
+# Unique lines of code (ULOC) + DRYness, and exact duplicate elimination (-d)
+bscc --uloc --dryness
+bscc -d
+
+# Nesting-weighted cognitive complexity and LOCOMO LLM regeneration estimate
+bscc --cognitive
+bscc --locomo
+
+# Machine-readable and HTML outputs
+bscc --format json
+bscc --format csv
+bscc --format html -o report.html
+
+# Filtering, custom extension mapping, and full language list
+bscc --exclude-dir vendor,dist --include-ext rs,go
+bscc --count-as blood:Rust
+bscc --languages
+
+# Control worker concurrency (default: all hardware threads)
+bscc -j 4
+bscc --jobs 1
+```
+
 ## Reproducing Locally
 
 ### Prerequisites
@@ -129,7 +209,7 @@ python3 bench/run_benchmarks.py
 
 ```text
 scc-blood/
-├── flake.nix                  # Reproducible devShell (Go, Blood 0.0.25, tokei, hyperfine, GNU time)
+├── flake.nix                  # Reproducible package (`scc-blood` + `bscc`), app, and devShell
 ├── package.blood              # Blood 0.0.25 package manifest (std-store only, zero external deps)
 ├── src/
 │   ├── main.blood             # CLI entrypoint wiring Env / Fs / Stdio / Clock / PoolTasks
