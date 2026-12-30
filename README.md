@@ -1,81 +1,55 @@
 # scc-blood
 
-An experimental port of the core counting engine and CLI of [`boyter/scc`](https://github.com/boyter/scc) to pure **Blood `0.0.28`** (`zero unsafe`, zero external Blood dependencies). Current release: **`v0.0.4`** (see [CHANGELOG.md](CHANGELOG.md)).
+An experimental port of [`boyter/scc`](https://github.com/boyter/scc) to [Blood](https://github.com/anomalyco/blood) (`v0.0.4`, built with Blood `0.0.28` — see [CHANGELOG.md](CHANGELOG.md)).
 
-> **Note — Experiment, Not a Replacement**
->
-> This repository is an engineering experiment, **not** an attempt to replace `boyter/scc`. Blood `0.0.28` is pre-alpha with no API or language stability guarantees prior to 1.0, and several `scc` v4 features (`history` / `go-git`, the `mcp` server, and `--report` standalone HTML infographics) are intentionally out of scope. If you want a production line counter, use [`boyter/scc`](https://github.com/boyter/scc) directly.
+Please note this is not a replacement for `scc`, but an experiment to measure what it costs to port a mature Go project like `scc` to the new Blood language, and how the result compares in performance, memory usage, and code size. Blood is still pre-alpha with no stability guarantees before 1.0, so use this with caution; for a production line counter, use [`boyter/scc`](https://github.com/boyter/scc) directly.
 
-## Why `scc` & Project Goal
+A few `scc` v4 features are intentionally not ported: git `history` reports (`--hotspots`, `--coupling`, `--by-author`, `--timeline`), the `--mcp` server, and `--report` standalone HTML infographics. On the flip side, `scc-blood` adds native support for `.blood` files on top of the 382 upstream languages.
 
-The goal of this experiment is to measure the real-world impact—wall-clock time, peak memory, hardware PMU efficiency, binary size, ergonomics, and code size—of porting a non-trivial I/O- and compute-heavy systems CLI to Blood under a **strict 100% bug-for-bug behavioral parity contract** against the Go reference implementation (pinned as a git submodule at `ref/scc` @ `339835b9`, `scc` v4.2.0-beta).
+## Why `scc` & Parity
 
-`scc` is a strong benchmark target for this kind of evaluation:
+`scc` is a good test case for this experiment: it mixes I/O-heavy directory traversal (`.gitignore` / `.ignore` rules), a 382-language lexer, code metrics (complexity, COCOMO, LOCOMO, ULOC, BLAKE2b deduplication), and ships enough fixtures to verify behavior automatically.
 
-- Self-contained byte-level finite-state machine + Trie lexer across **382 languages** defined in `languages.json`.
-- Real multi-file directory walking with nested `.gitignore`, `.ignore`, `.sccignore`, `.gitmodules`, and `.git/info/exclude` semantics.
-- Rich code metrics: cyclomatic complexity, `--cognitive` nesting-weighted complexity, COCOMO, LOCOMO, ULOC, DRYness, and BLAKE2b-256 duplicate elimination (`-d`).
-- Extensive upstream fixtures (`ref/scc/examples/`, `*_test.go`) enabling automated field-by-field differential verification against the Go binary.
+Everything is tested against the pinned Go reference (`ref/scc` @ `339835b9`, `scc` v4.2.0-beta) for 100% behavioral parity:
 
-## Scope & Parity Contract
+- **68/68** differential CLI/formatter baselines passing (parallel and `--jobs 1`), with all 382 upstream languages matching `scc` byte-for-byte.
+- **0-diff** against Go `scc` on a 6,000-file synthetic corpus (`74 MiB`, `2.75M` lines) across default, `--no-complexity`, `--uloc --dryness`, and `-d` modes.
+- Pure Blood (`0 unsafe`, `0` external Blood dependencies), `0` `blood lint` findings, and `34/34` `blood test` passing.
 
-### Included
+## Benchmarks
 
-- **Language database**: **383** built-in languages — all 382 upstream `ref/scc/languages.json` definitions plus native **Blood** (`.blood`, `#!/usr/bin/env blood`) via `languages_extra.json` — packed into `.rodata` by `scripts/gen_languages.py` (`src/languages_data.blood`), plus runtime `--languages-file` JSON loading and overrides.
-- **Detection & disambiguation**: Filename, compound-extension, and shebang (`#!` / `env`) detection; all 12 heuristic regex/literal disambiguators (e.g. `.h`, `.m`, `.v`); `--count-as`, `--count-as-pattern`, `--remap-unknown`, and `--remap-all`.
-- **Counting engine**: Exact 9-state generic FSM + compact 28-byte `Trie` + **19 AVX2 SIMD specialized fast scanners** (`src/counter_fast.blood`, `src/counter_fast_ext.blood`), COBOL/RPG/IBM i column rules, UTF-8/UTF-16 BOM decoding, binary/minified/generated detection.
-- **Parallel walker & ignores**: Fused work-stealing parallel walk+count (`PoolTasks`, controllable via `-j`/`--jobs`), `.gitignore`/`.ignore`/`.sccignore`/`.gitmodules`/`.git/info/exclude`, `--exclude-dir`, `--include-ext`, `--exclude-ext`, `--not-match`, symlinks.
-- **Metrics & formatters**: Cyclomatic complexity, `--cognitive`, COCOMO, LOCOMO, ULOC, DRYness, BLAKE2b-256 deduplication (`-d`), all 12 standard formatters (`tabular`, `wide`, `json`, `json2`, `csv`, `csv-stream`, `cloc-yaml`, `html`, `html-table`, `sql`, `sql-insert`, `openmetrics`), `--format-multi`, `@flags.txt`, `.sccconfig` discovery with write-flag isolation, and Levenshtein flag suggestions.
+Measured on a Ryzen 7 Pro 7735U (8 cores / 16 threads, Linux, warm cache) using `hyperfine` and GNU `time`, comparing Go `scc` (Go 1.27.4), `scc-blood` (compiled with Blood `0.0.25`, `--release --opt 3 --lto full`), and Rust `tokei 15.0.0`.
 
-### Out of Scope
+Three test corpora are used:
 
-- `scc` v4 git history reports (`--hotspots`, `--coupling`, `--by-author`, `--timeline` / `go-git`).
-- `--mcp` Model Context Protocol server.
-- `--report` standalone HTML infographic generator.
+- **Small real repo**: `ref/scc` itself (224 files, 15 languages).
+- **Many-language repo**: `ref/scc/examples` (273 files across 186 languages — stresses startup and language loading).
+- **Large repo**: a generated 6,000-file corpus (74 MiB, 2.75M lines — stresses raw throughput and memory).
 
-### Verified Parity
+### Speed
 
-- **68/68** pinned Go-oracle differential baselines (`bench/verify_parity.py`) passing in both parallel (`PoolTasks`) and single-threaded (`--jobs 1`) modes for both `native` and `generic` release builds. All **382 upstream languages** remain 100% byte-for-byte faithful to `ref/scc` @ `339835b9`, with only two intentional `scc-blood` additions: `--version` reports `scc-blood 0.0.4 (scc 4.2.0 (beta) parity)` and `--languages` includes `Blood (blood)`.
-- **0-diff** exact JSON and tabular parity against `scc-go` on a deterministic 6,000-file synthetic multi-language corpus (`large_6k`, 74.07 MiB, 2,752,107 lines, 13 `scc` languages) across `default`, `--no-complexity --no-cocomo`, `--uloc --dryness`, and `--no-duplicates`.
-- Full `blood test` suite passing (including in-process 68/68 Go-oracle conformance in `src/conformance_tests.blood`, native Blood counting & version-sync unit tests, `std.sys.MemFs` walker tests, and 256 `std.Tape` property-test cases asserting 19-language fast-vs-generic equivalence), with **0 `unsafe`** occurrences, **0 `blood lint` findings**, and **0 `scc_blood` `LoopTrap`s**.
+| Benchmark | Go `scc` | `scc-blood` | Rust `tokei` |
+|---|---:|---:|---:|
+| Small real repo (224 files) | 18.5 ms | **6.7 ms** (2.8× faster) | 34.9 ms |
+| Many-language repo (186 languages) | 83.2 ms | **12.2 ms** (6.8× faster) | 31.3 ms |
+| Large repo (6,000 files, 74 MiB) | 104.7 ms | **46.3 ms** (2.3× faster) | 235.4 ms |
+| Large repo, single-threaded | 285.4 ms | **187.2 ms** (1.5× faster) | — |
+| Large repo, `--no-complexity --no-cocomo` | 75.4 ms | **31.3 ms** (2.4× faster) | 233.2 ms |
+| Large repo, `--uloc --dryness` | 946.7 ms | **117.6 ms** (8.1× faster) | — |
+| Large repo, `--no-duplicates` (`-d`) | 162.4 ms | **65.9 ms** (2.5× faster) | — |
 
-## Measured Results Summary
+### Memory, Binary Size & Code Size
 
-Full tables, hardware counters, micro-benchmarks, and allocation profiles are in [bench/results.md](bench/results.md) and [bench/results.json](bench/results.json) (Step 3 initial-port baseline preserved in [bench/results_step3.json](bench/results_step3.json)).
+| Metric | Go `scc` | `scc-blood` | Rust `tokei` |
+|---|---:|---:|---:|
+| Peak RAM — small repo | 24.0 MiB | **4.9 MiB** (4.9× less) | 11.6 MiB |
+| Peak RAM — many-language repo | 97.6 MiB | **7.1 MiB** (13.7× less) | 9.0 MiB |
+| Peak RAM — large repo | 48.3 MiB | **5.5 MiB** (8.8× less) | 12.1 MiB |
+| Peak RAM — large repo (`--uloc --dryness`) | 329.5 MiB | **47.4 MiB** (7.0× less) | — |
+| Stripped binary size | 17.0 MiB | **1.6 MiB** (10.5× smaller) | 4.6 MiB |
+| Production code (excl. language DB) | 19,636 LOC | **17,949 LOC** | — |
 
-**Conditions**: AMD Ryzen 7 Pro 7735U (8 cores / 16 threads, x86_64 AVX2, 30.12 GiB RAM), Linux 6.18.67, warm page cache, sequential `hyperfine -N` (2.0.0 with hardware PMU counters) and GNU `time -v` (median of 3). Comparators: `go1.27.4` (`scc` v4.2.0-beta), `blood 0.0.25` (`--release --opt 3 --lto full`, `BLOOD_CPU=native`), and Rust `tokei 15.0.0`. Note: the recorded benchmark tables in `bench/results.md` / `bench/results.json` were measured on Blood `0.0.25` (full `hyperfine`/PMU runs have not been re-executed on Blood `0.0.28`).
-
-### Wall-Clock Performance (`hyperfine -N`)
-
-| Workload | Go `scc` | Blood Step 3 (Initial Port) | Blood Step 4 (Optimized) | Step 4 vs Go | Rust `tokei 15.0.0` |
-|---|---:|---:|---:|---:|---:|
-| **W1** `ref/scc` (224 files, 15 langs) | 18.46 ms | 9.44 ms | **6.67 ms** (`-j 4`: **6.17 ms**) | **2.77×** (**2.99×**) | 34.88 ms |
-| **W2** `ref/scc/examples` (273 files, 186 langs) | 83.24 ms | 22.82 ms | **12.23 ms** | **6.81×** | 31.34 ms |
-| **W3** `large_6k` all-core (6,000 files, 74 MiB) | 104.71 ms | 115.80 ms | **46.29 ms** (1,600 MiB/s) | **2.26×** | 235.37 ms |
-| **W3** `large_6k` 4-thread (`4t` vs `-j 4`) | 110.84 ms | 148.02 ms | **68.45 ms** (1,082 MiB/s) | **1.62×** | — |
-| **W3** `large_6k` 1-thread (`1t` vs `--jobs 1`) | 285.42 ms | 350.72 ms | **187.18 ms** (396 MiB/s) | **1.52×** | — |
-| **W3** `--no-complexity --no-cocomo` | 75.41 ms | 90.90 ms | **31.25 ms** (2,370 MiB/s) | **2.41×** | 233.20 ms |
-| **W3** `--uloc --dryness` | 946.73 ms | 176.24 ms | **117.63 ms** (630 MiB/s) | **8.05×** | — |
-| **W3** `--no-duplicates` (`-d`, BLAKE2b-256) | 162.42 ms | 137.38 ms | **65.92 ms** (1,124 MiB/s) | **2.46×** | — |
-
-### Memory, CPU Efficiency, Binary Size & Code Size
-
-| Metric | Go `scc` | Blood Step 3 | Blood Step 4 | Rust `tokei 15.0.0` |
-|---|---:|---:|---:|---:|
-| **Peak RSS — W1** (`ref/scc`) | 24.03 MiB | 5.30 MiB | **4.86 MiB** (4.9× less than Go) | 11.59 MiB |
-| **Peak RSS — W2** (`examples`, 186 langs) | 97.59 MiB | 22.55 MiB | **7.11 MiB** (13.7× less than Go) | 8.96 MiB |
-| **Peak RSS — W3** (`large_6k`, all-core / 1T) | 48.34 / 29.09 MiB | 6.17 / 5.92 MiB | **5.49 / 3.62 MiB** (8.8× / 8.0× less) | 12.08 MiB |
-| **Peak RSS — W3** `--uloc --dryness` | 329.46 MiB | 46.30 MiB | **47.36 MiB** (7.0× less than Go) | — |
-| **Peak RSS — W3** `--no-duplicates` (`-d`) | 40.99 MiB | 6.17 MiB | **7.24 MiB** (5.7× less than Go) | — |
-| **W3 PMU Instructions** (`hyperfine 2.0.0`) | 1,655M | 4,556M | **889M** (46% fewer than Go) | 6,716M |
-| **W3 Heap Allocs** (`blood profile --alloc`) | — | 153.4K (13.4 MiB) | **19.4K (4.7 MiB)**, **0 `LoopTrap`s** | — |
-| **Stripped Binary Size** (raw) | 16.98 MiB (24.48) | 1.47 MiB (1.47) | **1.62 MiB** (1.62; 9,694 `ymm`) | 4.58 MiB (5.96) |
-| **Prod LOC** (excl. language DB & external deps) | 19,636 LOC | 12,249 LOC | **17,949 LOC** (0 external deps, 0 `unsafe`) | — |
-
-Key optimization takeaways from Step 3 → Step 4:
-
-- **Pass 4A** (zero-allocation counter/walker hot paths, `@overflow(wrap)` removing all 31 `code_state` `LoopTrap`s, 28-byte compact `TrieNode`, fused work-stealing walk+count, sharded BLAKE2b deduplication) cut W2 RSS by **3.2×** (`22.55 → 7.11 MiB`) and W3 heap allocations by **6.5×**.
-- **Pass 4B** (19 AVX2 SIMD nibble-LUT fast scanners + vectorized heuristic prefilters skipping `Trie` construction on fast-path languages) reduced W3 CPU instructions **5.13×** (`4,556M → 889M`) and flipped W3 wall time from `0.50×` Go (`115.80 ms`) to **2.26× faster than Go** (`46.29 ms`).
+The first unoptimized Blood port was already much lighter on RAM than Go, though slightly slower on the 6,000-file repo (`115.8 ms` vs `104.7 ms`). Adding SIMD fast scanners and removing hot-path allocations brought it to `46.3 ms` (**2.3× faster than Go**). Full tables, before/after numbers, CPU instruction counts, and allocation profiles are in [bench/results.md](bench/results.md) (recorded on Blood `0.0.25`; not yet re-run on `0.0.28`).
 
 ## How to Install
 
@@ -137,7 +111,7 @@ To run the full upstream Go parity suite and comparative benchmarks (`--recurse-
 
 ## How to Use
 
-`scc-blood` and its `bscc` alias are CLI-compatible with `boyter/scc` across core flags and formatters (excluding v4 `history`, `--mcp`, and `--report`), and add `-j` / `--jobs N` to control parallel worker threads (`0` = auto).
+`scc-blood` and its `bscc` alias are CLI-compatible with `boyter/scc` across core flags and formatters, and add `-j` / `--jobs N` to control parallel worker threads (`0` = auto).
 
 ```sh
 # Default repository summary (current directory or explicit paths)
@@ -225,49 +199,14 @@ python3 bench/run_benchmarks.py
 
 ```text
 scc-blood/
-├── CHANGELOG.md               # Release history (Keep a Changelog)
-├── flake.nix                  # Reproducible package (`scc-blood` + `bscc`), app, and devShell
-├── languages_extra.json       # Additional built-in language overlay (Blood `.blood`)
-├── package.blood              # Blood 0.0.28 package manifest (std-store only, zero external deps)
-├── src/
-│   ├── main.blood             # CLI entrypoint wiring Env / Fs / Stdio / Clock / PoolTasks
-│   ├── lib.blood              # Pipeline orchestration, fused parallel walk+count, sharded dedup
-│   ├── cli.blood              # Flag parser, @flags.txt, .sccconfig isolation, Levenshtein suggestions
-│   ├── types.blood            # Core structs, enums, defaults, version constants
-│   ├── languages_data.blood   # Generated packed .rodata table for all 383 languages (382 upstream + Blood)
-│   ├── languages_loader.blood # Registry + runtime --languages-file JSON loader & claim resolver
-│   ├── trie.blood             # Compact 28-byte TrieNode & LanguageFeature builder
-│   ├── detector.blood         # Extension / filename / shebang / 12 heuristic disambiguators
-│   ├── regex.blood            # Pure-Blood regex engine with AVX2 literal prefilters
-│   ├── counter.blood          # Generic 9-state FSM, ULOC, cognitive complexity, minified/generated
-│   ├── counter_fast.blood     # AVX2 SIMD fast scanners (C-family, Go, Rust, JS, TS, Java, C#, CSS)
-│   ├── counter_fast_ext.blood # AVX2 SIMD fast scanners (Python, HTML, Shell/BASH/Zsh, JSON/Markdown)
-│   ├── counter_special.blood  # COBOL, RPG, IBM i column rules & specialized divergences
-│   ├── encoding.blood         # UTF-8 / UTF-16 BE/LE BOM decoder
-│   ├── blake2b.blood          # Pure-Blood RFC 7693 BLAKE2b-256
-│   ├── gitignore.blood        # .gitignore / .ignore / .sccignore / .gitmodules matcher
-│   ├── walker.blood           # Directory walker & exclusion filters
-│   ├── metrics.blood          # COCOMO, LOCOMO, DRYness, Size units, summary aggregation & sorting
-│   ├── formatters_tabular.blood # Tabular & wide formatters (locale commas, UAX29/East-Asian width)
-│   ├── formatters_extra.blood # JSON, JSON2, CSV, CSV-stream, cloc-yaml, HTML, SQL, OpenMetrics
-│   ├── scc_tests.blood        # Unit, MemFs, fast-vs-generic differential & std.Tape property tests
-│   ├── conformance_tests.blood# In-process 68/68 Go-oracle conformance test suite
-│   └── scc_bench.blood        # 10 native micro-benchmarks (`blood bench`)
-├── scripts/
-│   └── gen_languages.py       # Deterministic ref/scc/languages.json + languages_extra.json -> src/languages_data.blood codegen
-├── bench/
-│   ├── verify_parity.py       # 68-case differential E2E parity oracle & verifier
-│   ├── gen_edge_corpus.py     # Deterministic 56-file edge-case corpus generator
-│   ├── corpus_edge/           # Generated edge-case fixtures
-│   ├── custom_languages.json  # Fixture for --languages-file parity test
-│   ├── baselines/             # 68 pinned scc-go baseline outputs + manifest.json
-│   ├── gen_large_corpus.py    # Deterministic 6,000-file (~74 MiB) synthetic corpus generator
-│   ├── run_benchmarks.py      # End-to-end sequential Go vs Blood vs Tokei benchmark harness
-│   ├── results.md             # Full comparative benchmark report (incl. Step 3 vs Step 4 deltas)
-│   ├── results.json           # Machine-readable Step 4 benchmark data
-│   └── results_step3.json     # Preserved Step 3 initial-port benchmark baseline
-└── ref/
-    └── scc/                   # Pinned upstream boyter/scc git submodule (v4.2.0-beta @ 339835b9)
+├── CHANGELOG.md           # Release history
+├── flake.nix              # Nix package (scc-blood + bscc), app, and devShell
+├── languages_extra.json   # Built-in Blood (.blood) language overlay
+├── package.blood          # Blood package manifest (std only, zero external deps)
+├── src/                   # Pure Blood implementation, unit/property/conformance tests & micro-benches
+├── scripts/               # Deterministic codegen (ref/scc/languages.json + languages_extra.json -> src/languages_data.blood)
+├── bench/                 # 68-case parity oracle/baselines, corpus generators, benchmark harness & results
+└── ref/scc/               # Pinned upstream boyter/scc git submodule (v4.2.0-beta @ 339835b9)
 ```
 
 ## Credits
