@@ -84,7 +84,7 @@ Key optimization takeaways from Step 3 → Step 4:
 Clone with the `ref/scc` submodule and enter the pinned Nix development shell (provides Go 1.27.4, Blood 0.0.25 via `blood-nix`, `tokei 15.0.0`, `hyperfine 2.0.0`, GNU `time 1.10`, and `python3`):
 
 ```sh
-git clone --recurse-submodules <repo-url>
+git clone --recurse-submodules https://github.com/pbellon/scc-blood.git
 cd scc-blood
 nix develop
 ```
